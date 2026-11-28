@@ -217,6 +217,7 @@ pub use locks::fair_lock::FairLock;
 pub use locks::fenced_lock::FencedLock;
 pub use locks::multi_lock::{LockTarget, MultiLock, MultiLockGuard, MultiLockRequest};
 pub use locks::rw_lock::RwLock;
+pub use locks::{BackOff, NonReentrantLock, SpinLock};
 pub use locks::{Lock, LockGuard, LockRequest};
 pub use messaging::delayed_queue::DelayedQueue;
 pub use messaging::reliable::queue::ReliableQueue;

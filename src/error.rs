@@ -17,6 +17,11 @@ pub enum Error {
     /// The lock is not held by the caller, for example because its lease expired.
     #[error("lock is not held by the current owner")]
     LockNotHeld,
+
+    /// The holder of a [`NonReentrantLock`](crate::NonReentrantLock) tried to take it again, Redisson's `IllegalMonitorStateException`.
+    #[error("lock {0} is non-reentrant and is already held by this owner")]
+    LockReentry(String),
+
     /// The operation did not complete in time.
     #[error("operation timed out")]
     Timeout,

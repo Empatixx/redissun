@@ -860,3 +860,14 @@ Not available: `subscriptionMode` (redissun subscribes on masters only), load ba
 | `trySetCapacity(n)`, `setCapacity(n)`, `capacity()`, `remainingCapacity()` | `init_capacity(n)`, `set_capacity(n)`, `capacity()`, `remaining_capacity()` |
 | `add`, `offer`, `addAll` | `push(&v)`, `extend(values)` |
 | `poll`, `peek`, `peekLast`, `readNewest(n)`, `readOldest(n)` | `pop()`, `front()`, `back()`, `newest(n)`, `oldest(n)` |
+
+## SpinLock and NonReentrantLock
+
+| Redisson | redissun |
+|---|---|
+| `getSpinLock(name)`, `getSpinLock(name, backOff)` | `client.spin_lock(name)`, `client.spin_lock_with(name, BackOff::…)` |
+| `LockOptions.ExponentialBackOff`, `LockOptions.ConstantBackOff` | `BackOff::Exponential { initial, max, multiplier }`, `BackOff::Constant(d)` (`BackOff::constant()` for 64 ms) |
+| `getNonReentrantLock(name)` | `client.non_reentrant_lock(name)` |
+| `IllegalMonitorStateException` on re-acquire | `Error::LockReentry(name)` |
+| `lock`, `tryLock`, `tryLock(wait, lease)`, `unlock`, `forceUnlock`, `isLocked`, `isHeldByCurrentThread`, `getHoldCount` | as on `Lock`: `lock()`, `try_lock()`, `lock().timeout(w).lease(l)`, the guard's `unlock()`, `force_unlock()`, `is_locked()`, `is_held_by_current()`, `hold_count()` (spin lock only) |
+| `getNonReentrantFairLock(name)` | not ported |

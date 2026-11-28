@@ -498,6 +498,30 @@ impl<C: Codec> Client<C> {
         Lock::new(Key::new(self.core.clone(), name))
     }
 
+    /// Returns the [`NonReentrantLock`](crate::NonReentrantLock) named `name`, Redisson's `getNonReentrantLock`.
+    #[doc(alias = "getNonReentrantLock")]
+    pub fn non_reentrant_lock(&self, name: impl Into<Arc<str>>) -> crate::NonReentrantLock {
+        crate::NonReentrantLock::new(Key::new(self.core.clone(), name))
+    }
+
+    /// Returns the [`SpinLock`](crate::SpinLock) named `name` with the default exponential back-off (1 ms, ×2, at
+    /// most 128 ms), Redisson's `getSpinLock(name)`.
+    #[doc(alias = "getSpinLock")]
+    pub fn spin_lock(&self, name: impl Into<Arc<str>>) -> crate::SpinLock {
+        crate::SpinLock::with_default_backoff(Key::new(self.core.clone(), name))
+    }
+
+    /// Returns the [`SpinLock`](crate::SpinLock) named `name` waiting with `backoff`, Redisson's
+    /// `getSpinLock(name, backOff)`. A zero delay or multiplier is an [`Error::Config`](crate::Error::Config).
+    #[doc(alias = "getSpinLock")]
+    pub fn spin_lock_with(
+        &self,
+        name: impl Into<Arc<str>>,
+        backoff: crate::BackOff,
+    ) -> crate::Result<crate::SpinLock> {
+        crate::SpinLock::new(Key::new(self.core.clone(), name), backoff)
+    }
+
     /// Returns the [`FairLock`] named `name`.
     pub fn fair_lock(&self, name: impl Into<Arc<str>>) -> FairLock {
         let name: Arc<str> = name.into();
