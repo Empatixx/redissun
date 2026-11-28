@@ -310,7 +310,6 @@ where
     }
 
     /// Removes one value comparing equal to `value`; returns whether one was removed. Redisson's `remove(Object)`.
-    #[doc(alias = "remove")]
     pub async fn remove(&self, value: &V) -> Result<bool> {
         self.locked(move || async move {
             self.check_comparator().await?;
