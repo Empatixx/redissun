@@ -45,6 +45,7 @@ mod pending;
 mod pubsub;
 mod reply;
 mod script;
+mod search_engine;
 mod shield;
 mod values;
 mod wait;
@@ -127,6 +128,22 @@ pub mod time_series {
         Set, SetIfGreater, SetIfLess, SetSum, TimeSeriesBucket, TimeSeriesEvents, TimeSeriesInfo,
         TryInsert,
     };
+}
+
+/// The index definitions, query and aggregation options and results of [`Search`].
+pub mod search {
+    pub use crate::search_engine::aggregate::{
+        AggregationOptions, AggregationResult, GroupBy, Reducer,
+    };
+    pub use crate::search_engine::hybrid::{Combine, HybridQuery, HybridResult, VectorSearch};
+    pub use crate::search_engine::index::{
+        DistanceMetric, Field, FieldKind, IndexOptions, IndexType, PhoneticMatcher, SortMode,
+        VectorAlgorithm, VectorType,
+    };
+    pub use crate::search_engine::query::{
+        Bound, Document, GeoUnit, QueryOptions, SearchResult, SortOrder,
+    };
+    pub use crate::search_engine::{AggregateProfile, IndexInfo, SearchProfile, SpellcheckOptions};
 }
 
 /// The builders [`VecDeque`] methods return.
@@ -229,6 +246,7 @@ pub use nodes::{InfoSection, Nodes, RedisNode, SentinelNode, SetSlot};
 pub use object::Object;
 pub use pending::{Pending, PendingTimeout};
 pub use script::{Decoded, Function, LuaScript, Script, ScriptCall, ScriptMode, ScriptOutput};
+pub use search_engine::Search;
 pub use values::atomic_f64::AtomicF64;
 pub use values::atomic_i64::{AtomicI64, Comparison};
 pub use values::bit_set::BitSet;

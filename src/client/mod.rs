@@ -189,6 +189,12 @@ impl<C: Codec> Client<C> {
         crate::collections::vec::Vec::new(Key::new(self.core.clone(), name), self.codec.clone())
     }
 
+    /// The query engine of Redis 8 or RediSearch (`FT.*`), Redisson's `getSearch`.
+    #[doc(alias = "getSearch")]
+    pub fn search(&self) -> crate::Search {
+        crate::Search::new(self.core.clone())
+    }
+
     /// Returns the [`VecDeque`](crate::VecDeque) stored under `name`.
     pub fn vec_deque<V>(
         &self,

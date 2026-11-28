@@ -823,3 +823,17 @@ Not available: `subscriptionMode` (redissun subscribes on masters only), load ba
 - `Vec::remove(i)` past the end is `Error::OutOfRange`, also for index 0. Redisson returns `null` for index 0.
 - Values use a serde codec rather than Redisson's Java codecs, so data written with Redisson's default codec is not readable by redissun and the other way round. With `StringCodec` on both sides, plain text values are shared.
 - When a semaphore or latch changes, redissun wakes every waiter and each one tries again. Redisson wakes only as many as there are permits.
+
+## Search
+
+| Redisson | redissun |
+|---|---|
+| `getSearch([codec])` | `client.search()`; values come back as bytes |
+| `createIndex(name, IndexOptions, FieldIndex…)`, `alter` | `create_index(name, &IndexOptions, &[Field])`, `alter(name, skip, &[Field])` |
+| `FieldIndex.text/tag/numeric/geo/geoShape(..)`, `flatVector`, `hnswVector`, `svsVamanaVector` | `Field::text/tag/numeric/geo/geo_shape(..)`, `Field::vector(name, VectorAlgorithm::Flat/Hnsw/SvsVamana {..}, type, dim, metric)` |
+| `search(index, query, QueryOptions)` | `search(index, query, &QueryOptions)` → `SearchResult { total, documents }` |
+| `aggregate(index, query, AggregationOptions)`, iterable `aggregate(.., IterableAggregationOptions)` | `aggregate(..)`, `aggregate_stream(..)` |
+| `readCursor`, `delCursor`, `profileSearch`, `profileAggregate`, `hybridSearch` | `read_cursor`, `del_cursor`, `profile_search`, `profile_aggregate`, `hybrid_search(index, &HybridQuery)` |
+| `addAlias`, `delAlias`, `updateAlias`, `getAliases`, `getConfig`, `setConfig` | `add_alias`, `del_alias`, `update_alias`, `aliases`, `config`, `set_config` |
+| `addDict`, `delDict`, `dumpDict`, `spellcheck`, `dumpSynonyms`, `updateSynonyms` | `dict_add`, `dict_del`, `dict_dump`, `spellcheck`, `synonyms`, `update_synonyms` |
+| `dropIndex`, `dropIndexAndDocuments`, `info`, `hasIndex`, `getIndexes` | `drop_index`, `drop_index_and_documents`, `info`, `has_index`, `indexes` |
