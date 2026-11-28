@@ -46,6 +46,7 @@ mod pubsub;
 mod reply;
 mod script;
 mod shield;
+mod sketch;
 mod values;
 mod wait;
 
@@ -127,6 +128,21 @@ pub mod time_series {
         Set, SetIfGreater, SetIfLess, SetSum, TimeSeriesBucket, TimeSeriesEvents, TimeSeriesInfo,
         TryInsert,
     };
+}
+
+/// The builders and types of [`JsonBucket`].
+pub mod json_bucket {
+    pub use crate::values::json_bucket::{Fpha, JsonType, SetJson, SetPath};
+}
+
+/// The builders and reports of [`BloomFilterNative`], [`CuckooFilter`], [`TopK`] and [`CountMin`].
+pub mod probabilistic {
+    pub use crate::sketch::bloom_filter_native::{
+        BloomFilterInfo, BloomFilterInfoField, Init, Insert,
+    };
+    pub use crate::sketch::count_min::CountMinInfo;
+    pub use crate::sketch::cuckoo_filter::{CuckooFilterInfo, InitCuckoo, InsertMany};
+    pub use crate::sketch::top_k::{InitTopK, TopKInfo};
 }
 
 /// The builders [`VecDeque`] methods return.
@@ -233,6 +249,10 @@ pub use nodes::{InfoSection, Nodes, RedisNode, SentinelNode, SetSlot};
 pub use object::Object;
 pub use pending::{Pending, PendingTimeout};
 pub use script::{Decoded, Function, LuaScript, Script, ScriptCall, ScriptMode, ScriptOutput};
+pub use sketch::bloom_filter_native::BloomFilterNative;
+pub use sketch::count_min::CountMin;
+pub use sketch::cuckoo_filter::CuckooFilter;
+pub use sketch::top_k::TopK;
 pub use values::atomic_f64::AtomicF64;
 pub use values::atomic_i64::{AtomicI64, Comparison};
 pub use values::bit_set::BitSet;
@@ -242,3 +262,4 @@ pub use values::buckets::Buckets;
 pub use values::geo::{Geo, GeoMatch, GeoOrder, GeoPoint, GeoSearch, GeoUnit};
 pub use values::hyper_log_log::HyperLogLog;
 pub use values::id_generator::IdGenerator;
+pub use values::json_bucket::{JsonBucket, JsonBuckets};

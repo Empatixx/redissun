@@ -1,0 +1,25 @@
+---
+title: BloomFilterNative
+description: The scalable Bloom filter of Redis 8 (BF.*), Redisson's RBloomFilterNative. Experimental.
+---
+
+**Experimental.** A `BloomFilterNative` is Redisson's `RBloomFilterNative`: the Bloom filter that Redis 8 (or the RedisBloom module) keeps itself, with the `BF.*` commands. It answers "maybe present" or "certainly absent" and grows by sub-filters when it fills up. The Lua-based [`BloomFilter`](/docs/objects/bloom-filter) works on any server; this one needs Redis 8 and costs one command per call.
+
+```rust
+let seen = client.bloom_filter_native("seen-urls");
+seen.init(0.001, 1_000_000).await?;            // error rate, capacity
+seen.insert("https://example.com").await?;
+assert!(seen.contains("https://example.com").await?);
+```
+
+| Method | What it does |
+|---|---|
+| `init(error_rate, capacity)` with `.expansion(n)`, `.non_scaling()` | `BF.RESERVE`; Redisson's `init`. The error rate must be between 0 and 1, the capacity positive, the expansion above 1, and expansion and non-scaling exclude each other: otherwise `Error::Config` and nothing is sent. |
+| `insert(item)`, `insert_many(items)` | `BF.ADD`, `BF.MADD`: whether each item was new. Redisson's `add`. |
+| `insert_with(items)` with `.capacity`, `.error_rate`, `.expansion`, `.no_create()`, `.non_scaling()` | `BF.INSERT`, whose options shape only a filter it creates. Redisson's `insert`. |
+| `contains(item)`, `contains_many(items)` | `BF.EXISTS`, `BF.MEXISTS`. Redisson's `exists`. |
+| `len()` | `BF.CARD`, 0 for a missing filter. Redisson's `count`. |
+| `info()`, `info_field(BloomFilterInfoField::…)` | `BF.INFO`: capacity, size, sub-filters, items, expansion. |
+| `scan_dump(iterator)`, `load_chunk(iterator, data)` | dump and restore the filter in chunks. |
+
+Items are bytes (`&str`, `String`, `&[u8]`), sent as they are, as Redisson sends its elements through `StringCodec`, so a Java and a Rust client test the same items. A filter that does not exist is created with the server's defaults by the first insert. On a server without the commands every call is `Error::Unsupported`.
