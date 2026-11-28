@@ -1110,7 +1110,7 @@ async fn redisson_natives_get_all_filter_expressions() {
                 .await
                 .unwrap()
         ),
-        [s.cpu1.clone()]
+        [s.cpu1.as_str()]
     );
     assert_eq!(
         keys(
@@ -1119,7 +1119,7 @@ async fn redisson_natives_get_all_filter_expressions() {
                 .await
                 .unwrap()
         ),
-        [s.cpu2.clone()]
+        [s.cpu2.as_str()]
     );
     assert_eq!(
         keys(
@@ -1423,7 +1423,7 @@ async fn redisson_natives_query_index() {
             .query_index(&s.area().eq("host", &s.host_b))
             .await
             .unwrap(),
-        [s.cpu2.clone()]
+        [s.cpu2.as_str()]
     );
     assert!(s
         .natives
@@ -1632,7 +1632,7 @@ async fn redisson_natives_in_cluster_fans_out_and_splits_by_slot() {
     }
     assert_eq!(
         natives.label_values("g").filter(&filter).await.unwrap(),
-        [group.clone()]
+        [group.as_str()]
     );
     let mut got: Vec<String> = natives
         .get(&filter)
