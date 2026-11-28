@@ -189,6 +189,66 @@ impl<C: Codec> Client<C> {
         crate::collections::vec::Vec::new(Key::new(self.core.clone(), name), self.codec.clone())
     }
 
+    /// Returns the [`PriorityQueue`](crate::PriorityQueue) stored under `name`, ordered by `V`'s [`Ord`] (Redisson's
+    /// natural order), smallest value first.
+    #[doc(alias = "getPriorityQueue")]
+    pub fn priority_queue<V: Ord + 'static>(
+        &self,
+        name: impl Into<Arc<str>>,
+    ) -> crate::collections::priority_queue::PriorityQueue<V, C> {
+        crate::collections::priority_queue::PriorityQueue::new(
+            Key::new(self.core.clone(), name),
+            self.codec.clone(),
+            Arc::new(|a: &V, b: &V| a.cmp(b)),
+            None,
+        )
+    }
+
+    /// Returns the [`PriorityQueue`](crate::PriorityQueue) stored under `name`, ordered by `order`, smallest first.
+    /// `comparator` names the order, Redisson's comparator class: [`try_set_comparator`](crate::PriorityQueue::try_set_comparator)
+    /// records it, and a handle with another name then fails instead of breaking the order.
+    #[doc(alias = "getPriorityQueue")]
+    pub fn priority_queue_by<V: 'static, F>(
+        &self,
+        name: impl Into<Arc<str>>,
+        comparator: impl Into<Arc<str>>,
+        order: F,
+    ) -> crate::collections::priority_queue::PriorityQueue<V, C>
+    where
+        F: Fn(&V, &V) -> std::cmp::Ordering + Send + Sync + 'static,
+    {
+        crate::collections::priority_queue::PriorityQueue::new(
+            Key::new(self.core.clone(), name),
+            self.codec.clone(),
+            Arc::new(order),
+            Some(comparator.into()),
+        )
+    }
+
+    /// Returns the [`BoundedQueue`](crate::BoundedQueue) stored under `name`, Redisson's `RBoundedBlockingQueue`.
+    #[doc(alias = "getBoundedBlockingQueue")]
+    pub fn bounded_queue<V>(
+        &self,
+        name: impl Into<Arc<str>>,
+    ) -> crate::collections::bounded_queue::BoundedQueue<V, C> {
+        crate::collections::bounded_queue::BoundedQueue::new(
+            Key::new(self.core.clone(), name),
+            self.codec.clone(),
+        )
+    }
+
+    /// Returns the [`RingBuffer`](crate::RingBuffer) stored under `name`, Redisson's `RRingBuffer`.
+    #[doc(alias = "getRingBuffer")]
+    pub fn ring_buffer<V>(
+        &self,
+        name: impl Into<Arc<str>>,
+    ) -> crate::collections::ring_buffer::RingBuffer<V, C> {
+        crate::collections::ring_buffer::RingBuffer::new(
+            Key::new(self.core.clone(), name),
+            self.codec.clone(),
+        )
+    }
+
     /// Returns the [`VecDeque`](crate::VecDeque) stored under `name`.
     pub fn vec_deque<V>(
         &self,
