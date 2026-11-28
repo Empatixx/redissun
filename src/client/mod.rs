@@ -189,6 +189,34 @@ impl<C: Codec> Client<C> {
         crate::collections::vec::Vec::new(Key::new(self.core.clone(), name), self.codec.clone())
     }
 
+    /// Returns the [`BloomFilterNative`](crate::BloomFilterNative) stored under `name`, Redisson's
+    /// `getBloomFilterNative`. Needs Redis 8 or the RedisBloom module.
+    #[doc(alias = "getBloomFilterNative")]
+    pub fn bloom_filter_native(&self, name: impl Into<Arc<str>>) -> crate::BloomFilterNative {
+        crate::BloomFilterNative::new(Key::new(self.core.clone(), name))
+    }
+
+    /// Returns the [`CuckooFilter`](crate::CuckooFilter) stored under `name`, Redisson's `getCuckooFilter`. Needs
+    /// Redis 8 or the RedisBloom module.
+    #[doc(alias = "getCuckooFilter")]
+    pub fn cuckoo_filter<V>(&self, name: impl Into<Arc<str>>) -> crate::CuckooFilter<V, C> {
+        crate::CuckooFilter::new(Key::new(self.core.clone(), name), self.codec.clone())
+    }
+
+    /// Returns the [`TopK`](crate::TopK) stored under `name`, Redisson's `getTopK`. Needs Redis 8 or the RedisBloom
+    /// module.
+    #[doc(alias = "getTopK")]
+    pub fn top_k<V>(&self, name: impl Into<Arc<str>>) -> crate::TopK<V, C> {
+        crate::TopK::new(Key::new(self.core.clone(), name), self.codec.clone())
+    }
+
+    /// Returns the [`CountMin`](crate::CountMin) stored under `name`, Redisson's `getCountMin`. Needs Redis 8 or the
+    /// RedisBloom module.
+    #[doc(alias = "getCountMin")]
+    pub fn count_min<V>(&self, name: impl Into<Arc<str>>) -> crate::CountMin<V, C> {
+        crate::CountMin::new(Key::new(self.core.clone(), name), self.codec.clone())
+    }
+
     /// Returns the [`VecDeque`](crate::VecDeque) stored under `name`.
     pub fn vec_deque<V>(
         &self,

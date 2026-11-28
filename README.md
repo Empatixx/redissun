@@ -83,6 +83,10 @@ async fn main() -> redissun::Result<()> {
 | [`BitSet`](https://empatixx.github.io/redissun/docs/objects/bit-set) | string | stable |
 | [`HyperLogLog`](https://empatixx.github.io/redissun/docs/objects/hyper-log-log) | HyperLogLog | stable |
 | [`BloomFilter`](https://empatixx.github.io/redissun/docs/objects/bloom-filter) | string and hash | stable |
+| [`BloomFilterNative`](https://empatixx.github.io/redissun/docs/objects/bloom-filter-native) | Redis 8 `BF.*` | experimental |
+| [`CuckooFilter`](https://empatixx.github.io/redissun/docs/objects/cuckoo-filter) | Redis 8 `CF.*` | experimental |
+| [`TopK`](https://empatixx.github.io/redissun/docs/objects/top-k) | Redis 8 `TOPK.*` | experimental |
+| [`CountMin`](https://empatixx.github.io/redissun/docs/objects/count-min) | Redis 8 `CMS.*` | experimental |
 | [`HashMapCache`](https://empatixx.github.io/redissun/docs/objects/hash-map-cache) | hash, sorted sets, strings and pub/sub (Redisson's `RMapCache` layout) | stable |
 | [`MapCacheNative`](https://empatixx.github.io/redissun/docs/objects/map-cache-native) | hash with per-field TTL (Redis 7.4+) | experimental |
 | [`HashSetCache`](https://empatixx.github.io/redissun/docs/objects/hash-set-cache) | sorted set | stable |

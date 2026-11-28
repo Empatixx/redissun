@@ -823,3 +823,23 @@ Not available: `subscriptionMode` (redissun subscribes on masters only), load ba
 - `Vec::remove(i)` past the end is `Error::OutOfRange`, also for index 0. Redisson returns `null` for index 0.
 - Values use a serde codec rather than Redisson's Java codecs, so data written with Redisson's default codec is not readable by redissun and the other way round. With `StringCodec` on both sides, plain text values are shared.
 - When a semaphore or latch changes, redissun wakes every waiter and each one tries again. Redisson wakes only as many as there are permits.
+
+## BloomFilterNative, CuckooFilter, TopK and CountMin
+
+| Redisson | redissun |
+|---|---|
+| `getBloomFilterNative(name)` | `client.bloom_filter_native(name)`; items are bytes (`&str`, `&[u8]`) |
+| `init(errorRate, capacity)`, `init(BloomFilterInitArgs)` | `init(error_rate, capacity)`, with `.expansion(n)`, `.non_scaling()` |
+| `add(e)`, `add(Collection)`, `insert(BloomFilterInsertArgs)` | `insert(item)`, `insert_many(items)` (a `bool` per item instead of the set of new ones), `insert_with(items)…` |
+| `exists(e)`, `exists(Collection)`, `count()`, `getInfo()`, `getInfo(option)`, `scanDump`, `loadChunk` | `contains`, `contains_many`, `len()`, `info()`, `info_field(..)`, `scan_dump`, `load_chunk` |
+| `getCuckooFilter(name)` | `client.cuckoo_filter::<V>(name)` |
+| `init(capacity)`, `init(CuckooFilterInitArgs)` | `init(capacity)` with `.bucket_size`, `.max_iterations`, `.expansion` |
+| `add(e)`, `addIfAbsent(e)`, `add(args)`, `addIfAbsent(args)` | `insert(&v)`, `try_insert(&v)`, `insert_many(items)…`, `insert_many(items).if_absent()` |
+| `exists`, `remove`, `count`, `getInfo` | `contains`/`contains_many`, `remove`, `count`, `info` |
+| `getTopK(name)` | `client.top_k::<V>(name)` |
+| `init(k)`, `init(TopKInitArgs)` | `init(k)` with `.width`, `.depth`, `.decay` |
+| `add`, `incrementBy`, `contains`, `count`, `list`, `listWithCount`, `getInfo` | `insert`/`insert_many`, `incr_by`/`incr_by_many`, `contains`/`contains_many`, `count`/`count_many`, `list`, `list_with_count` (a `Vec` of pairs), `info` |
+| `getCountMin(name)` | `client.count_min::<V>(name)` |
+| `init(CountMinInitArgs.dimensions(w, d))`, `init(CountMinInitArgs.probability(e, p))` | `init_by_dim(w, d)`, `init_by_prob(e, p)` |
+| `add(e)`, `add(e, n)`, `add(Map)`, `count(e)`, `count(Collection)` | `add(&v)`, `add_by(&v, n)`, `add_many(pairs)`, `count(&v)`, `count_many(items)` (a `Vec` in input order instead of a map) |
+| `mergeWith(CountMinMergeArgs.sources(..).weights(..))`, `getInfo` | `merge_from(&sources, Some(&weights))`, `info` |
