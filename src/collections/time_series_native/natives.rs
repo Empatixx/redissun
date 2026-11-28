@@ -258,6 +258,7 @@ impl TimeSeriesNatives {
             ends: range_ends(&range),
             rev: false,
             range: RangeOptions::default(),
+            per_key: false,
         }
     }
 
@@ -477,6 +478,8 @@ pub struct GroupedRange<'a> {
     ends: Option<(RangeEnd, RangeEnd)>,
     rev: bool,
     range: RangeOptions,
+    /// Set by [`aggregate_each`](GroupedRange::aggregate_each): the aggregations must then hold exactly one entry per key, as Redisson's `aggregations(..)`.
+    per_key: bool,
 }
 
 impl GroupedRange<'_> {
@@ -486,9 +489,10 @@ impl GroupedRange<'_> {
         self
     }
 
-    /// One list of aggregators per key, in key order (`AGGREGATION a,b c …`).
+    /// One list of aggregators per key, in key order (`AGGREGATION a,b c …`), Redisson's `aggregations(..)`: it must hold exactly one entry per key, or the call is an [`Error::Config`]. For the same aggregators on every key use `aggregate`.
     pub fn aggregate_each(mut self, bucket: Duration, aggregators: &[&[Aggregator]]) -> Self {
         self.range.aggregation = Some((bucket, aggregators.iter().map(|a| a.to_vec()).collect()));
+        self.per_key = true;
         self
     }
 
@@ -505,8 +509,10 @@ impl<'a> IntoFuture for GroupedRange<'a> {
                 return Err(Error::Config("At least one key is required".into()));
             };
             if let Some((_, aggregations)) = &self.range.aggregation {
-                // One aggregation for every key is written once per key, as Redisson's `aggregation(..)` does.
-                if aggregations.len() != self.keys.len() && aggregations.len() != 1 {
+                // `aggregate` gives one list that is written once per key, as Redisson's `aggregation(..)`; `aggregate_each` must give one per key.
+                if aggregations.len() != self.keys.len()
+                    && (self.per_key || aggregations.len() != 1)
+                {
                     return Err(Error::Config(format!(
                         "Aggregations must hold one entry per key: {} expected, {} given",
                         self.keys.len(),
@@ -516,7 +522,7 @@ impl<'a> IntoFuture for GroupedRange<'a> {
             }
             let mut range = self.range.clone();
             if let Some((bucket, aggregations)) = &range.aggregation {
-                if aggregations.len() == 1 && self.keys.len() > 1 {
+                if !self.per_key && aggregations.len() == 1 && self.keys.len() > 1 {
                     let each = aggregations[0].clone();
                     range.aggregation = Some((*bucket, vec![each; self.keys.len()]));
                 }
