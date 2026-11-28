@@ -102,7 +102,10 @@ async fn redisson_range() {
 
     let t2 = ts(&unique("ts")).await;
     t2.insert(1, "10").await.unwrap();
-    t2.insert(2, "10").ttl(Duration::from_secs(1)).await.unwrap();
+    t2.insert(2, "10")
+        .ttl(Duration::from_secs(1))
+        .await
+        .unwrap();
     t2.insert(3, "30").await.unwrap();
     t2.insert(4, "40").await.unwrap();
     sleep(ms(1200)).await;
@@ -175,10 +178,7 @@ async fn redisson_basic() {
     assert_eq!(t.last().await.unwrap().as_deref(), Some("40"));
     assert_eq!(t.last_many(2).await.unwrap(), strings(&["30", "40"]));
 
-    assert_eq!(
-        t.range(1..=3).await.unwrap(),
-        strings(&["10", "10", "30"])
-    );
+    assert_eq!(t.range(1..=3).await.unwrap(), strings(&["10", "10", "30"]));
     assert_eq!(
         t.range_entries(1..=3).await.unwrap(),
         [entry(1, "10"), entry(2, "10"), entry(3, "30")]
@@ -212,10 +212,7 @@ async fn redisson_ttl_last() {
     assert_eq!(t.last_timestamp().await.unwrap(), Some(3));
     assert_eq!(t.last().await.unwrap().as_deref(), Some("30"));
     assert_eq!(t.last_many(2).await.unwrap(), strings(&["10", "30"]));
-    assert_eq!(
-        t.range(1..=3).await.unwrap(),
-        strings(&["10", "10", "30"])
-    );
+    assert_eq!(t.range(1..=3).await.unwrap(), strings(&["10", "10", "30"]));
     assert_eq!(
         t.range(1..=3).rev().await.unwrap(),
         strings(&["30", "10", "10"])
@@ -513,7 +510,11 @@ async fn redisson_add_args_label_and_time_to_live() {
     t.set(3, "c").label("lab3").ttl(ms(400)).await.unwrap();
     assert_eq!(
         t.first_entries(3).await.unwrap(),
-        [labelled(1, "a", "lab1"), entry(2, "b"), labelled(3, "c", "lab3")]
+        [
+            labelled(1, "a", "lab1"),
+            entry(2, "b"),
+            labelled(3, "c", "lab3")
+        ]
     );
     sleep(ms(600)).await;
     assert_eq!(t.len().await.unwrap(), 2);
@@ -590,7 +591,17 @@ async fn redisson_mixed_labels_do_not_clobber_time_to_live() {
 #[tokio::test]
 async fn redisson_negative_and_zero_timestamps() {
     let t = ts(&unique("ts")).await;
-    fill(&t, [(-5, "same"), (-5, "same"), (-5, "same"), (0, "same"), (0, "same")]).await;
+    fill(
+        &t,
+        [
+            (-5, "same"),
+            (-5, "same"),
+            (-5, "same"),
+            (0, "same"),
+            (0, "same"),
+        ],
+    )
+    .await;
     assert_eq!(t.len().await.unwrap(), 5);
     assert_eq!(
         t.range(-5..=-5).await.unwrap(),
@@ -654,7 +665,11 @@ async fn redisson_get_all_and_remove_all_with_labels() {
     assert_eq!(t.get(5).await.unwrap().as_deref(), Some("a"));
     assert_eq!(
         t.get_all_entries(5).await.unwrap(),
-        [labelled(5, "a", "L1"), entry(5, "b"), labelled(5, "c", "L3")]
+        [
+            labelled(5, "a", "L1"),
+            entry(5, "b"),
+            labelled(5, "c", "L3")
+        ]
     );
     assert!(t.get_all(99).await.unwrap().is_empty());
     assert!(t.get_all_entries(99).await.unwrap().is_empty());
@@ -784,7 +799,11 @@ async fn redisson_retention_rejects_instead_of_reporting() {
     let t = ts(&unique("ts")).await;
     t.set(10_000, "newest").await.unwrap();
     let retention = Duration::from_secs(1);
-    assert!(!t.try_insert(1000, "old").retention(retention).await.unwrap());
+    assert!(!t
+        .try_insert(1000, "old")
+        .retention(retention)
+        .await
+        .unwrap());
     assert_eq!(t.get(1000).await.unwrap(), None);
     assert!(!t.set(1000, "old").retention(retention).await.unwrap());
     assert_eq!(t.len().await.unwrap(), 1);
@@ -939,7 +958,11 @@ async fn redisson_range_by_label_with_limit() {
         strings(&["v40", "v30"])
     );
     assert_eq!(
-        t.range_entries(0..=100).label("keep").limit(2).await.unwrap(),
+        t.range_entries(0..=100)
+            .label("keep")
+            .limit(2)
+            .await
+            .unwrap(),
         [labelled(10, "v10", "keep"), labelled(20, "v20", "keep")]
     );
 }
@@ -975,7 +998,10 @@ async fn redisson_label_filter_ignores_expired_entries() {
         t.range(0..=10).label("cpu").await.unwrap(),
         strings(&["live"])
     );
-    assert_eq!(sorted(t.labels(..).await.unwrap()), strings(&["cpu", "gone"]));
+    assert_eq!(
+        sorted(t.labels(..).await.unwrap()),
+        strings(&["cpu", "gone"])
+    );
     sleep(ms(500)).await;
     assert!(t.range(0..=10).label("gone").await.unwrap().is_empty());
     assert_eq!(t.labels(..).await.unwrap(), strings(&["cpu"]));
@@ -988,7 +1014,13 @@ async fn redisson_range_by_label_with_negative_limit() {
     for i in 1..=5 {
         t.insert(i, &format!("v{i}")).label("cpu").await.unwrap();
     }
-    assert!(t.range(0..=100).label("cpu").limit(0).await.unwrap().is_empty());
+    assert!(t
+        .range(0..=100)
+        .label("cpu")
+        .limit(0)
+        .await
+        .unwrap()
+        .is_empty());
     assert!(t.range(0..=100).limit(0).await.unwrap().is_empty());
     assert!(t.range_entries(0..=100).limit(0).await.unwrap().is_empty());
     assert!(t
@@ -1010,7 +1042,10 @@ async fn redisson_timestamps_at_the_edge_of_the_long_range() {
     assert_eq!(t.last_timestamp().await.unwrap(), Some(i64::MAX));
     assert_eq!(
         t.range_entries(i64::MIN..=i64::MAX).await.unwrap(),
-        [labelled(i64::MIN, "min", "cpu"), labelled(i64::MAX, "max", "cpu")]
+        [
+            labelled(i64::MIN, "min", "cpu"),
+            labelled(i64::MAX, "max", "cpu")
+        ]
     );
     assert_eq!(
         t.range(i64::MIN..=i64::MAX).label("cpu").await.unwrap(),
@@ -1137,7 +1172,10 @@ async fn redisson_label_filter_reads_entries_written_by_an_older_version() {
     assert_eq!(t.labels(..).await.unwrap(), strings(&["cpu"]));
     assert_eq!(
         t.range_entries(0..=10).label("cpu").await.unwrap(),
-        [labelled(1, "current", "cpu"), labelled(2, "legacy-labelled", "cpu")]
+        [
+            labelled(1, "current", "cpu"),
+            labelled(2, "legacy-labelled", "cpu")
+        ]
     );
     assert_eq!(t.remove_range(0..=10).label("cpu").await.unwrap(), 2);
 }
@@ -1323,10 +1361,7 @@ async fn redisson_aggregate_variance() {
     for (i, v) in ["2", "4", "4", "4", "5", "5", "7", "9"].iter().enumerate() {
         t.insert(i as i64, *v).await.unwrap();
     }
-    let b = &t
-        .aggregate(0..=100, bucket_ms(100), &SPREAD)
-        .await
-        .unwrap()[0];
+    let b = &t.aggregate(0..=100, bucket_ms(100), &SPREAD).await.unwrap()[0];
     assert_eq!(b.get(StdDevPopulation), Some(2.0));
     assert_eq!(b.get(VariancePopulation), Some(4.0));
     close(b.get(VarianceSample), 32.0 / 7.0, 1e-12);
@@ -1337,10 +1372,7 @@ async fn redisson_aggregate_variance() {
 async fn redisson_aggregate_sample_variance_of_one_value_is_undefined() {
     use Aggregation::*;
     let t = numeric_with(&[(1, "5")]).await;
-    let b = &t
-        .aggregate(0..=100, bucket_ms(100), &SPREAD)
-        .await
-        .unwrap()[0];
+    let b = &t.aggregate(0..=100, bucket_ms(100), &SPREAD).await.unwrap()[0];
     assert_eq!(b.get(StdDevPopulation), Some(0.0));
     assert_eq!(b.get(VariancePopulation), Some(0.0));
     assert_eq!(b.get(StdDevSample), None);
@@ -1461,7 +1493,11 @@ async fn redisson_aggregate_avg_survives_a_sum_that_cannot_be_represented() {
 async fn redisson_aggregate_at_the_bottom_of_the_long_range() {
     let t = numeric_with(&[(i64::MIN, "1")]).await;
     let buckets = t
-        .aggregate(i64::MIN..=0, Duration::from_secs(3600), &[Aggregation::Count])
+        .aggregate(
+            i64::MIN..=0,
+            Duration::from_secs(3600),
+            &[Aggregation::Count],
+        )
         .await
         .unwrap();
     assert_eq!(starts(&buckets), [i64::MIN]);
@@ -1471,7 +1507,11 @@ async fn redisson_aggregate_at_the_bottom_of_the_long_range() {
 async fn redisson_aggregate_bucket_must_survive_conversion_to_millis() {
     let t = numeric_with(&[(1, "1")]).await;
     let err = t
-        .aggregate(0..=100, Duration::from_nanos(999_999), &[Aggregation::Count])
+        .aggregate(
+            0..=100,
+            Duration::from_nanos(999_999),
+            &[Aggregation::Count],
+        )
         .await
         .unwrap_err();
     assert!(matches!(err, Error::Config(_)), "{err}");
@@ -1676,7 +1716,12 @@ async fn redisson_info_reports_the_collection_time_to_live() {
     t.insert(1, "a").await.unwrap();
     assert_eq!(t.info().await.unwrap().ttl, None);
     assert!(t.expire(Duration::from_secs(600)).await.unwrap());
-    assert!(t.info().await.unwrap().ttl.is_some_and(|d| d > Duration::ZERO));
+    assert!(t
+        .info()
+        .await
+        .unwrap()
+        .ttl
+        .is_some_and(|d| d > Duration::ZERO));
     assert!(t.persist().await.unwrap());
     assert_eq!(t.info().await.unwrap().ttl, None);
 }
@@ -1721,7 +1766,10 @@ async fn redisson_info_of_a_collection_that_has_entirely_expired() {
 async fn redisson_size_counts_an_entry_with_a_negative_expiration_as_expired() {
     let name = unique("ts");
     let t = ts(&name).await;
-    t.insert(7, "gone").ttl(Duration::from_secs(600)).await.unwrap();
+    t.insert(7, "gone")
+        .ttl(Duration::from_secs(600))
+        .await
+        .unwrap();
     let ttl = format!("redissun__ts_ttl:{{{name}}}");
     raw_command(&[
         "EVAL",
@@ -1753,10 +1801,7 @@ async fn redisson_rename_leaves_the_destination_mirroring_the_source() {
     let renamed = ts(&dst_name).await;
     assert_eq!(renamed.len().await.unwrap(), 0);
     assert!(renamed.range(0..=100).await.unwrap().is_empty());
-    assert_eq!(
-        int_reply(&raw_command(&["EXISTS", &dst_name]).await),
-        0
-    );
+    assert_eq!(int_reply(&raw_command(&["EXISTS", &dst_name]).await), 0);
     assert_eq!(
         int_reply(&raw_command(&["EXISTS", &format!("redissun__ts_ttl:{{{dst_name}}}")]).await),
         0
@@ -1863,7 +1908,8 @@ async fn redisson_add_policies_require_a_numeric_codec() {
     t.insert(1, &10.0).await.unwrap();
     let less = t.set_if_less(1, &5.0).await.unwrap_err();
     assert!(
-        less.to_string().contains(&format!("set_if_less on '{name}'")),
+        less.to_string()
+            .contains(&format!("set_if_less on '{name}'")),
         "{less}"
     );
     assert!(less.to_string().contains("StringCodec"), "{less}");
@@ -1884,7 +1930,10 @@ async fn redisson_add_policies_reject_values_that_are_not_finite_numbers() {
     for bad in ["abc", "inf", "-inf", "nan"] {
         let t = numeric_with(&[(5, "1")]).await;
         let err = t.set_sum(5, bad).await.unwrap_err();
-        assert!(err.to_string().contains("is not a finite number"), "{bad}: {err}");
+        assert!(
+            err.to_string().contains("is not a finite number"),
+            "{bad}: {err}"
+        );
     }
     let stored = numeric_with(&[(5, "not a number")]).await;
     let err = stored.set_if_less(5, "1").await.unwrap_err();
@@ -1902,10 +1951,7 @@ async fn redisson_removing_more_members_than_one_call_can_carry() {
     t.extend(five).await.unwrap();
     assert_eq!(t.get_all(5).await.unwrap().len(), 1200);
     assert!(!t.set_sum(5, "0").await.unwrap());
-    assert_eq!(
-        t.get_all(5).await.unwrap(),
-        [(1200 * 1201 / 2).to_string()]
-    );
+    assert_eq!(t.get_all(5).await.unwrap(), [(1200 * 1201 / 2).to_string()]);
     let six: Vec<(i64, String)> = (0..1200).map(|i| (6, i.to_string())).collect();
     t.extend(six).await.unwrap();
     assert_eq!(t.remove_all(6).await.unwrap().len(), 1200);
@@ -2045,7 +2091,10 @@ async fn redisson_add_and_get_keeps_its_total_through_an_eviction_pass() {
 async fn redisson_add_and_get_refuses_an_amount_too_small_to_record() {
     let t = numeric(&unique("ts")).await;
     let err = t.add(1, "1e-300").await.unwrap_err();
-    assert!(err.to_string().contains("too small to change a total"), "{err}");
+    assert!(
+        err.to_string().contains("too small to change a total"),
+        "{err}"
+    );
     assert_eq!(t.len().await.unwrap(), 0);
     t.add(1, "1").await.unwrap();
     assert_eq!(t.add(2, "0").await.unwrap(), 1.0);
@@ -2097,7 +2146,10 @@ async fn redisson_add_and_get_refuses_what_it_cannot_add() {
     let t = numeric(&unique("ts")).await;
     for bad in ["abc", "inf", "-inf", "nan"] {
         let err = t.add(1, bad).await.unwrap_err();
-        assert!(err.to_string().contains("is not a finite number"), "{bad}: {err}");
+        assert!(
+            err.to_string().contains("is not a finite number"),
+            "{bad}: {err}"
+        );
     }
     assert_eq!(t.len().await.unwrap(), 0);
     t.add(1, "1e308").await.unwrap();
@@ -2111,7 +2163,10 @@ async fn redisson_add_and_get_refuses_what_it_cannot_add() {
         .time_series(name.clone());
     for stamp in [1, 2] {
         let err = binary.add(stamp, &1.0).await.unwrap_err();
-        assert!(err.to_string().contains(&format!("add on '{name}'")), "{err}");
+        assert!(
+            err.to_string().contains(&format!("add on '{name}'")),
+            "{err}"
+        );
     }
 }
 
@@ -2159,10 +2214,7 @@ async fn redisson_add_args_carries_label_and_time_to_live() {
         t.range_entries(0..=10).await.unwrap(),
         [labelled(1, "a", "cpu"), entry(2, "b")]
     );
-    assert_eq!(
-        t.range(0..=10).label("cpu").await.unwrap(),
-        strings(&["a"])
-    );
+    assert_eq!(t.range(0..=10).label("cpu").await.unwrap(), strings(&["a"]));
     sleep(ms(500)).await;
     assert_eq!(t.range(0..=10).await.unwrap(), strings(&["a"]));
 }

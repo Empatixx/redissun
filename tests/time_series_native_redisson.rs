@@ -8,7 +8,7 @@ mod common;
 use common::{redis810_client, unique};
 use futures::TryStreamExt;
 use redissun::time_series_native::{
-    Align, Aggregator, BucketTimestamp, DuplicatePolicy, Encoding, Filter, ReadFrom, Reducer,
+    Aggregator, Align, BucketTimestamp, DuplicatePolicy, Encoding, Filter, ReadFrom, Reducer,
     Sample,
 };
 use redissun::{Error, Object, TimeSeriesNative, TimeSeriesNatives};
@@ -133,10 +133,7 @@ async fn redisson_create_if_absent_on_a_key_of_another_type() {
     let bucket = client.bucket::<String>(name.clone());
     bucket.set(&"not a series".to_string()).await.unwrap();
     assert!(!client.time_series_native(name).try_create().await.unwrap());
-    assert_eq!(
-        bucket.get().await.unwrap().as_deref(),
-        Some("not a series")
-    );
+    assert_eq!(bucket.get().await.unwrap().as_deref(), Some("not a series"));
 }
 
 #[tokio::test]
@@ -334,17 +331,17 @@ async fn redisson_range_samples() {
         t.range(1000..=3000).await.unwrap(),
         [sample(1000, 10.0), sample(2000, 20.0), sample(3000, 30.0)]
     );
-    assert_eq!(
-        t.range(1500..=2500).await.unwrap(),
-        [sample(2000, 20.0)]
-    );
+    assert_eq!(t.range(1500..=2500).await.unwrap(), [sample(2000, 20.0)]);
 }
 
 #[tokio::test]
 async fn redisson_range_reversed() {
     let t = series().await;
     fill(&t, &[(1000, 10.0), (2000, 20.0)]).await;
-    assert_eq!(stamps(&t.range(0..=5000).rev().await.unwrap()), [2000, 1000]);
+    assert_eq!(
+        stamps(&t.range(0..=5000).rev().await.unwrap()),
+        [2000, 1000]
+    );
 }
 
 #[tokio::test]
@@ -527,7 +524,10 @@ async fn redisson_range_latest_on_compaction() {
 async fn redisson_read_from_a_timestamp() {
     let t = series().await;
     fill(&t, &THREE).await;
-    assert_eq!(stamps(&t.read(ReadFrom::At(2000)).await.unwrap()), [2000, 3000]);
+    assert_eq!(
+        stamps(&t.read(ReadFrom::At(2000)).await.unwrap()),
+        [2000, 3000]
+    );
 }
 
 #[tokio::test]
@@ -539,10 +539,7 @@ async fn redisson_read_sentinels_and_max_count() {
         t.read(ReadFrom::Earliest).max_count(2).await.unwrap().len(),
         2
     );
-    assert_eq!(
-        t.read(ReadFrom::Last).await.unwrap(),
-        [sample(3000, 30.0)]
-    );
+    assert_eq!(t.read(ReadFrom::Last).await.unwrap(), [sample(3000, 30.0)]);
     assert!(t.read(ReadFrom::Next).await.unwrap().is_empty());
 }
 
@@ -601,11 +598,7 @@ async fn redisson_block_rejects_a_timeout_that_would_wait_forever() {
     let t = series().await;
     t.create().await.unwrap();
     for timeout in [Duration::ZERO, Duration::from_nanos(500)] {
-        let err = t
-            .read(ReadFrom::Next)
-            .block(timeout, 1)
-            .await
-            .unwrap_err();
+        let err = t.read(ReadFrom::Next).block(timeout, 1).await.unwrap_err();
         assert!(matches!(err, Error::Config(_)), "{err}");
         assert!(err.to_string().contains("at least 1ms"), "{err}");
     }
@@ -724,7 +717,10 @@ async fn redisson_align_without_aggregation_is_rejected() {
     let t = series().await;
     t.add(1000, 10.0).await.unwrap();
     let err = t.range(..).align(Align::Start).await.unwrap_err();
-    assert!(err.to_string().contains("align() requires aggregation()"), "{err}");
+    assert!(
+        err.to_string().contains("align() requires aggregation()"),
+        "{err}"
+    );
     assert!(matches!(
         t.range(..).align(Align::At(500)).await,
         Err(Error::Config(_))
@@ -874,7 +870,10 @@ async fn redisson_iterator_fails_rather_than_truncating_when_the_series_goes() {
             break;
         }
     }
-    assert!(failed, "the iterator ended quietly after the series was deleted");
+    assert!(
+        failed,
+        "the iterator ended quietly after the series was deleted"
+    );
 }
 
 #[tokio::test]
@@ -1029,7 +1028,10 @@ async fn redisson_natives_add_all_per_series() {
         .unwrap();
     assert_eq!(
         added,
-        [(s.cpu1.clone(), vec![4000, 5000]), (s.cpu2.clone(), vec![4000])]
+        [
+            (s.cpu1.clone(), vec![4000, 5000]),
+            (s.cpu2.clone(), vec![4000])
+        ]
     );
     assert_eq!(native(&s.cpu1).await.len().await.unwrap(), 5);
     assert_eq!(native(&s.cpu2).await.len().await.unwrap(), 4);
@@ -1067,7 +1069,11 @@ async fn redisson_natives_get_all_with_labels() {
     assert_eq!(got.len(), 2);
     for g in &got {
         assert_eq!(label(&g.labels, "area"), Some(s.area.as_str()));
-        let host = if g.key == s.cpu1 { &s.host_a } else { &s.host_b };
+        let host = if g.key == s.cpu1 {
+            &s.host_a
+        } else {
+            &s.host_b
+        };
         assert_eq!(label(&g.labels, "host"), Some(host.as_str()));
     }
 }
@@ -1118,7 +1124,10 @@ async fn redisson_natives_get_all_filter_expressions() {
     assert_eq!(
         keys(
             s.natives
-                .get(&s.area().eq_any("host", [s.host_a.as_str(), s.host_b.as_str()]))
+                .get(
+                    &s.area()
+                        .eq_any("host", [s.host_a.as_str(), s.host_b.as_str()])
+                )
                 .await
                 .unwrap()
         ),
@@ -1149,7 +1158,10 @@ async fn redisson_natives_range_reversed() {
     assert_eq!(stamps(&ranges[0].samples), [3000, 2000, 1000]);
 }
 
-async fn cpu1_samples(s: &Setup, range: redissun::time_series_native::MultiRange<'_>) -> Vec<Sample> {
+async fn cpu1_samples(
+    s: &Setup,
+    range: redissun::time_series_native::MultiRange<'_>,
+) -> Vec<Sample> {
     let ranges = range.await.unwrap();
     assert_eq!(ranges.len(), 1, "host=a selects cpu:1 alone");
     assert_eq!(ranges[0].key, s.cpu1);
@@ -1173,7 +1185,9 @@ async fn redisson_natives_range_bounds_and_count() {
         [1000]
     );
     assert_eq!(
-        cpu1_samples(&s, s.natives.range(&f, ..).count(2)).await.len(),
+        cpu1_samples(&s, s.natives.range(&f, ..).count(2))
+            .await
+            .len(),
         2
     );
 }
@@ -1223,7 +1237,11 @@ async fn redisson_natives_range_group_by_sums() {
     assert_eq!(groups[0].key, format!("area={}", s.area));
     assert_eq!(
         groups[0].samples,
-        [sample(1000, 110.0), sample(2000, 220.0), sample(3000, 330.0)]
+        [
+            sample(1000, 110.0),
+            sample(2000, 220.0),
+            sample(3000, 330.0)
+        ]
     );
 }
 
@@ -1422,12 +1440,7 @@ async fn redisson_natives_query_index() {
 #[tokio::test]
 async fn redisson_natives_label_names_and_values() {
     let s = Setup::new().await;
-    let mut names = s
-        .natives
-        .label_names()
-        .filter(&s.area())
-        .await
-        .unwrap();
+    let mut names = s.natives.label_names().filter(&s.area()).await.unwrap();
     names.sort();
     assert_eq!(names, ["area", "host"]);
     let all = s.natives.label_names().await.unwrap();
@@ -1600,7 +1613,10 @@ async fn redisson_natives_in_cluster_fans_out_and_splits_by_slot() {
         ])
         .await
         .unwrap();
-    assert_eq!(added, [(a.clone(), vec![1000, 3000]), (b.clone(), vec![2000])]);
+    assert_eq!(
+        added,
+        [(a.clone(), vec![1000, 3000]), (b.clone(), vec![2000])]
+    );
     let filter = Filter::new().eq("g", &group);
     let mut both = vec![a.clone(), b.clone()];
     both.sort();
@@ -1661,7 +1677,10 @@ async fn every_native_operation_runs_on_a_cluster() {
     src.create_rule(&dst_name, Aggregator::Avg, Duration::from_secs(10))
         .await
         .unwrap();
-    src.alter().retention(Duration::from_secs(3600)).await.unwrap();
+    src.alter()
+        .retention(Duration::from_secs(3600))
+        .await
+        .unwrap();
     src.add(1000, 1.0).await.unwrap();
     src.add_many([(2000, 2.0), (3000, 3.0)]).await.unwrap();
     src.incr_by(1.0).timestamp(3000).await.unwrap();
@@ -1674,7 +1693,10 @@ async fn every_native_operation_runs_on_a_cluster() {
     let all: Vec<Sample> = src.iter_with(2).try_collect().await.unwrap();
     assert_eq!(all.len(), 4);
     assert!(dst.get().latest().await.unwrap().is_some());
-    assert_eq!(src.labels().await.unwrap(), [("area".to_string(), tag.clone())]);
+    assert_eq!(
+        src.labels().await.unwrap(),
+        [("area".to_string(), tag.clone())]
+    );
     assert_eq!(src.remove_range(1000..=1000).await.unwrap(), 1);
     src.delete_rule(&dst_name).await.unwrap();
     assert!(src.info().debug().await.unwrap().rules.is_empty());
