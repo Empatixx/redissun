@@ -736,11 +736,13 @@ async fn reliable_topic_reaches_every_subscription_under_faults() {
     })
     .await;
 
-    let published = published.lock().unwrap();
-    let attempted = attempted.lock().unwrap();
     for (index, sub) in ["a", "b"].into_iter().enumerate() {
         let queue = topic.subscription(sub).await.unwrap().unwrap();
         drain_reliable(queue.queue(), &delivered[index]).await;
+    }
+    let published = published.lock().unwrap();
+    let attempted = attempted.lock().unwrap();
+    for (index, sub) in ["a", "b"].into_iter().enumerate() {
         let delivered = delivered[index].lock().unwrap();
         let seen: HashSet<&String> = delivered.iter().collect();
         let lost: std::vec::Vec<&String> = published.iter().filter(|v| !seen.contains(v)).collect();
