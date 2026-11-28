@@ -85,22 +85,34 @@ impl EvictionFeed {
         }
     }
 
-    /// The next message of any channel; never returns without channels.
+    /// The next message of any channel. A channel that closes is dropped and the others are read on; [`Eviction::Closed`] means every channel has closed. Never returns without channels.
     pub(crate) async fn next(&mut self) -> Eviction {
         if self.receivers.is_empty() {
             return std::future::pending().await;
         }
-        let received =
-            futures::future::select_all(self.receivers.iter_mut().map(|r| Box::pin(r.recv())))
-                .await
-                .0;
-        match received {
-            Ok(payload) => match split_event(&payload, self.prefix) {
-                Some((key, _, _)) => Eviction::Key(Bytes::copy_from_slice(key)),
-                None => Eviction::Clear,
-            },
-            Err(RecvError::Lagged(_)) => Eviction::Clear,
-            Err(RecvError::Closed) => Eviction::Closed,
+        loop {
+            let (received, index) = {
+                let (received, index, _) = futures::future::select_all(
+                    self.receivers.iter_mut().map(|r| Box::pin(r.recv())),
+                )
+                .await;
+                (received, index)
+            };
+            return match received {
+                Ok(payload) => match split_event(&payload, self.prefix) {
+                    Some((key, _, _)) => Eviction::Key(Bytes::copy_from_slice(key)),
+                    None => Eviction::Clear,
+                },
+                Err(RecvError::Lagged(_)) => Eviction::Clear,
+                Err(RecvError::Closed) => {
+                    self.receivers.remove(index);
+                    if self.receivers.is_empty() {
+                        Eviction::Closed
+                    } else {
+                        continue;
+                    }
+                }
+            };
         }
     }
 }
@@ -213,5 +225,35 @@ pub(crate) async fn listen(
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(key: &[u8]) -> Bytes {
+        let mut payload = std::vec::Vec::new();
+        for part in [key, b"v".as_slice()] {
+            payload.extend_from_slice(&(part.len() as u64).to_le_bytes());
+            payload.extend_from_slice(part);
+        }
+        Bytes::from(payload)
+    }
+
+    #[tokio::test]
+    async fn one_closed_channel_leaves_the_other_feeding() {
+        let (removed, removed_rx) = broadcast::channel(4);
+        let (expired, expired_rx) = broadcast::channel::<Bytes>(4);
+        let mut feed = EvictionFeed::new(
+            std::vec::Vec::new(),
+            vec![removed_rx, expired_rx],
+            LengthPrefix::U64Le,
+        );
+        drop(expired);
+        removed.send(event(b"k")).unwrap();
+        assert!(matches!(feed.next().await, Eviction::Key(key) if key.as_ref() == b"k"));
+        drop(removed);
+        assert!(matches!(feed.next().await, Eviction::Closed));
     }
 }

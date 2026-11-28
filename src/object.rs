@@ -391,14 +391,11 @@ impl<T: HasKey + Sync> Object for T {
         self.key().name()
     }
 
-    fn del(&self) -> impl Future<Output = Result<bool>> + Send {
-        let companions = self.companions();
-        let script = self.del_script();
-        async move {
-            match script {
-                Some((script, keys, args)) => self.key().del_with(script, keys, args).await,
-                None => self.key().del_all(companions).await,
-            }
+    // An `async fn`, so the script is built when the future runs: building it can change local state (a local cache forgets its entries), and a `del` that is never awaited must change nothing.
+    async fn del(&self) -> Result<bool> {
+        match self.del_script() {
+            Some((script, keys, args)) => self.key().del_with(script, keys, args).await,
+            None => self.key().del_all(self.companions()).await,
         }
     }
 

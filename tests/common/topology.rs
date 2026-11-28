@@ -398,9 +398,13 @@ exec tail -f /dev/null
 const CLUSTER_SCRIPT: &str = r#"
 set -e
 nodes=""
+# redis-server started by hand skips the image's module config; load time series where the image has it (Redis 8).
+modules=""
+ts=$(find / -name 'redistimeseries*.so' 2>/dev/null | head -n 1)
+if [ -n "$ts" ]; then modules="--loadmodule $ts"; fi
 for i in 0 1 2 3 4 5; do
   p=$((BASE+i))
-  redis-server --port $p --daemonize yes --save "" --appendonly no \
+  redis-server --port $p --daemonize yes --save "" --appendonly no $modules \
     --cluster-enabled yes --cluster-config-file /tmp/nodes-$p.conf \
     --cluster-node-timeout 2000 --cluster-announce-ip 127.0.0.1 \
     --repl-ping-replica-period 1 --logfile /tmp/redis-$p.log

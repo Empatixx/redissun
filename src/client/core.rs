@@ -247,6 +247,25 @@ impl Core {
         read: bool,
         build: impl Fn(&[usize]) -> redis::Cmd,
     ) -> Result<Vec<(Vec<usize>, redis::Value)>> {
+        self.by_slot(keys, read, false, build).await
+    }
+
+    /// Like [`query_by_slot`](Core::query_by_slot) for a write that must not run twice: each per-slot command is sent once, never retried.
+    pub(crate) async fn write_once_by_slot<K: AsRef<[u8]>>(
+        &self,
+        keys: &[K],
+        build: impl Fn(&[usize]) -> redis::Cmd,
+    ) -> Result<Vec<(Vec<usize>, redis::Value)>> {
+        self.by_slot(keys, false, true, build).await
+    }
+
+    async fn by_slot<K: AsRef<[u8]>>(
+        &self,
+        keys: &[K],
+        read: bool,
+        once: bool,
+        build: impl Fn(&[usize]) -> redis::Cmd,
+    ) -> Result<Vec<(Vec<usize>, redis::Value)>> {
         let groups = if self.is_cluster() {
             crate::client::slot::group_by_slot(keys.iter().map(AsRef::as_ref))
         } else {
@@ -259,6 +278,9 @@ impl Core {
                 let mut request = Request::new(build(&group)).key(keys[group[0]].as_ref());
                 if read {
                     request = request.read();
+                }
+                if once {
+                    request = request.once();
                 }
                 async move { Ok::<_, Error>((group, self.query_value(request).await?)) }
             });

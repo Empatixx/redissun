@@ -567,3 +567,16 @@ return result
 "#,
     )
 });
+
+/// Replaces a topic's configuration in one step, so a publish never reads it half written. KEYS[1] the config hash; ARGV[1] `1` only when absent, ARGV[2] the event channel, ARGV[3] the event, then field/value pairs. Replies `1` when written.
+pub(crate) static TOPIC_SET_CONFIG: LazyLock<Lua> = LazyLock::new(|| {
+    Lua::from_lua(
+        r#"
+if ARGV[1] == '1' and redis.call('exists', KEYS[1]) == 1 then return 0 end
+redis.call('del', KEYS[1])
+if #ARGV > 3 then redis.call('hset', KEYS[1], unpack(ARGV, 4)) end
+redis.call('publish', ARGV[2], ARGV[3])
+return 1
+"#,
+    )
+});

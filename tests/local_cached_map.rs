@@ -1573,3 +1573,30 @@ mod moka_provider {
         assert_eq!(reader.get("k").await.unwrap().as_deref(), Some("two"));
     }
 }
+
+// A `del` that is never awaited changes nothing; the local cache is cleared when it runs.
+#[tokio::test]
+async fn del_clears_the_local_cache_when_awaited_not_when_created() {
+    let _gate = shared().await;
+    let client = client().await;
+    for map in [
+        cached(&client, &unique("lcm")).await,
+        local_only(&client, &unique("lcm"), SyncStrategy::Invalidate).await,
+    ] {
+        map.insert("k", "v").await.unwrap();
+        assert_eq!(map.get("k").await.unwrap().as_deref(), Some("v"));
+        assert_eq!(map.local_len(), 1);
+        {
+            let _pending = map.del();
+            assert_eq!(
+                map.local_len(),
+                1,
+                "del cleared the cache before it was awaited"
+            );
+        }
+        assert_eq!(map.get("k").await.unwrap().as_deref(), Some("v"));
+        assert!(map.del().await.unwrap());
+        assert_eq!(map.local_len(), 0);
+        assert_eq!(map.get("k").await.unwrap(), None);
+    }
+}

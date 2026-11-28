@@ -339,15 +339,7 @@ impl<V, C: Codec> ReliablePubSubTopic<V, C> {
     }
 
     async fn write_config(&self, config: &TopicConfig, if_absent: bool) -> Result<bool> {
-        let key = format!("{}:config", self.base());
-        if if_absent {
-            let mut cmd = redis::cmd("EXISTS");
-            cmd.arg(&key);
-            let exists: i64 = self.query(cmd).await?;
-            if exists == 1 {
-                return Ok(false);
-            }
-        }
+        super::queue::check_visibility(config.visibility)?;
         let zero = |n: i64| if n == 0 { String::new() } else { n.to_string() };
         let fields = [
             ("visibility", millis(config.visibility).to_string()),
@@ -364,19 +356,29 @@ impl<V, C: Codec> ReliablePubSubTopic<V, C> {
             ("limit", config.delivery_limit.to_string()),
             ("retention", config.retention.field().to_string()),
         ];
-        let mut del = redis::cmd("DEL");
-        del.arg(&key);
-        let _: i64 = self.query(del).await?;
-        let mut cmd = redis::cmd("HSET");
-        cmd.arg(&key);
+        let mut args = vec![
+            Bytes::from_static(if if_absent { b"1" } else { b"0" }),
+            Bytes::from(self.event_channel()),
+            Bytes::from_static(b"config\n\n"),
+        ];
         for (f, v) in fields.iter().filter(|(_, v)| !v.is_empty()) {
-            cmd.arg(*f).arg(v);
+            args.push(Bytes::from_static(f.as_bytes()));
+            args.push(Bytes::from(v.clone()));
         }
-        let _: i64 = self.query(cmd).await?;
-        let mut publish = redis::cmd("PUBLISH");
-        publish.arg(self.event_channel()).arg("config\n\n");
-        let _: i64 = self.query(publish).await?;
-        Ok(true)
+        let keys = vec![format!("{}:config", self.base())];
+        // A replace can be sent again; "only when absent" is sent once, so a lost reply cannot turn its `true` into `false`.
+        let written: i64 = if if_absent {
+            self.key
+                .core
+                .eval_once(&scripts::TOPIC_SET_CONFIG, keys, args)
+                .await?
+        } else {
+            self.key
+                .core
+                .eval(&scripts::TOPIC_SET_CONFIG, keys, args)
+                .await?
+        };
+        Ok(written == 1)
     }
 
     /// The subscription names, sorted, Redisson's `getSubscriptions`.
@@ -746,7 +748,7 @@ where
     pub async fn list_all(&self) -> Result<Vec<Message<V, C>>> {
         let mut cmd = redis::cmd("ZRANGE");
         cmd.arg(format!("{}:log", self.base())).arg(0).arg(-1);
-        let ids: Vec<String> = self.query(cmd).await?;
+        let ids = in_publish_order(self.query(cmd).await?);
         let refs: Vec<&str> = ids.iter().map(String::as_str).collect();
         Ok(self.get_many(&refs).await?.into_iter().flatten().collect())
     }
@@ -784,7 +786,7 @@ where
             Position::Earliest => {
                 let mut cmd = redis::cmd("ZRANGE");
                 cmd.arg(&log).arg(0).arg(-1);
-                self.query(cmd).await?
+                in_publish_order(self.query(cmd).await?)
             }
             Position::Time { at, inclusive } => {
                 let ms = at.duration_since(UNIX_EPOCH).map(millis).unwrap_or(0);
@@ -796,20 +798,26 @@ where
                         format!("({ms}")
                     })
                     .arg("+inf");
-                self.query(cmd).await?
+                in_publish_order(self.query(cmd).await?)
             }
             Position::Id { id, inclusive } => {
-                let mut rank = redis::cmd("ZRANK");
-                rank.arg(&log).arg(id);
-                let rank: Option<i64> = self.query(rank).await?;
-                let Some(rank) = rank else {
+                // Not by rank: the log scores by millisecond, and ids of one millisecond sort as text there.
+                let mut score = redis::cmd("ZSCORE");
+                score.arg(&log).arg(id);
+                let score: Option<String> = self.query(score).await?;
+                let Some(score) = score else {
                     return Ok(());
                 };
-                let mut cmd = redis::cmd("ZRANGE");
-                cmd.arg(&log)
-                    .arg(if *inclusive { rank } else { rank + 1 })
-                    .arg(-1);
-                self.query(cmd).await?
+                let mut cmd = redis::cmd("ZRANGEBYSCORE");
+                cmd.arg(&log).arg(score).arg("+inf");
+                let from = id_order(id);
+                in_publish_order(self.query(cmd).await?)
+                    .into_iter()
+                    .filter(|other| {
+                        let order = id_order(other);
+                        order > from || (*inclusive && order == from)
+                    })
+                    .collect()
             }
         };
         let queue = self.queue(name);
@@ -899,6 +907,9 @@ where
             let name = self
                 .name
                 .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string());
+            if let Some(visibility) = self.visibility {
+                super::queue::check_visibility(visibility)?;
+            }
             let mut cmd = redis::cmd("HSETNX");
             cmd.arg(format!("{}:subs", topic.base())).arg(&name).arg(1);
             let created: i64 = topic.query(cmd).await?;
@@ -1345,4 +1356,16 @@ impl TopicEvents {
             Some((events.recv().await, events))
         })
     }
+}
+
+/// The publish order of a message id `<ms>-<seq>`. The log scores ids by millisecond, and Redis sorts the ids of one millisecond as text (`T-10` before `T-9`), so ids are ordered by these numbers instead.
+fn id_order(id: &str) -> (i64, i64) {
+    let (ms, seq) = id.rsplit_once('-').unwrap_or((id, "0"));
+    (ms.parse().unwrap_or(i64::MIN), seq.parse().unwrap_or(0))
+}
+
+/// `ids` from the log, sorted by [`id_order`].
+fn in_publish_order(mut ids: Vec<String>) -> Vec<String> {
+    ids.sort_by_key(|id| id_order(id));
+    ids
 }

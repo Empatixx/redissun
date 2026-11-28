@@ -425,3 +425,44 @@ async fn every_operation_runs_on_a_cluster() {
     assert_eq!(dlq.list_all().await.unwrap().len(), 2);
     assert!(dlq.clear().await.unwrap());
 }
+
+// Review finding: one payload the codec cannot decode failed the whole poll, and the good messages it had taken came
+// back again and again until they were dead-lettered.
+#[tokio::test]
+async fn an_undecodable_message_does_not_fail_the_others_in_its_poll() {
+    let name = unique("rq");
+    let q = queue(&name).await;
+    let numbers: ReliableQueue<i64, JsonCodec> = client().await.reliable_queue(name.clone());
+    q.add("a").await.unwrap();
+    numbers.add(&5).await.unwrap();
+    q.add("b").await.unwrap();
+    let got = q.poll_many(10).await.unwrap();
+    let payloads: Vec<&str> = got.iter().map(|d| d.payload.as_str()).collect();
+    assert_eq!(payloads, ["a", "b"]);
+    for d in got {
+        assert!(d.ack().await.unwrap());
+    }
+    // The bad one stays unacknowledged and comes back after its visibility.
+    assert_eq!(q.unacked_len().await.unwrap(), 1);
+    let only_bad = queue(&unique("rq")).await;
+    let only_numbers: ReliableQueue<i64, JsonCodec> =
+        client().await.reliable_queue(only_bad.name().to_string());
+    only_numbers.add(&7).await.unwrap();
+    assert!(matches!(only_bad.poll().await, Err(Error::Codec(_))));
+}
+
+#[tokio::test]
+async fn a_zero_visibility_is_rejected() {
+    let q = queue(&unique("rq")).await;
+    assert!(matches!(
+        q.set_config(&QueueConfig::new().visibility(Duration::ZERO))
+            .await,
+        Err(Error::Config(_))
+    ));
+    q.add("x").await.unwrap();
+    assert!(matches!(
+        q.poll().visibility(Duration::ZERO).await,
+        Err(Error::Config(_))
+    ));
+    assert_eq!(q.unacked_len().await.unwrap(), 0);
+}
