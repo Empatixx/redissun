@@ -129,6 +129,11 @@ pub mod time_series {
     };
 }
 
+/// The builders and types of [`JsonBucket`].
+pub mod json_bucket {
+    pub use crate::values::json_bucket::{Fpha, JsonType, SetJson, SetPath};
+}
+
 /// The builders [`VecDeque`] methods return.
 pub mod vec_deque {
     pub use crate::collections::vec_deque::Extend;
@@ -238,3 +243,4 @@ pub use values::buckets::Buckets;
 pub use values::geo::{Geo, GeoMatch, GeoOrder, GeoPoint, GeoSearch, GeoUnit};
 pub use values::hyper_log_log::HyperLogLog;
 pub use values::id_generator::IdGenerator;
+pub use values::json_bucket::{JsonBucket, JsonBuckets};

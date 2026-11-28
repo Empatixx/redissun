@@ -189,6 +189,19 @@ impl<C: Codec> Client<C> {
         crate::collections::vec::Vec::new(Key::new(self.core.clone(), name), self.codec.clone())
     }
 
+    /// Returns the [`JsonBucket`](crate::JsonBucket) stored under `name`, Redisson's `getJsonBucket`. The document is
+    /// always JSON, whatever this client's codec. Needs Redis 8 or the RedisJSON module.
+    #[doc(alias = "getJsonBucket")]
+    pub fn json_bucket<V>(&self, name: impl Into<Arc<str>>) -> crate::JsonBucket<V> {
+        crate::JsonBucket::new(Key::new(self.core.clone(), name))
+    }
+
+    /// Many JSON documents at once, Redisson's `getJsonBuckets`.
+    #[doc(alias = "getJsonBuckets")]
+    pub fn json_buckets<V>(&self) -> crate::JsonBuckets<V> {
+        crate::JsonBuckets::new(self.core.clone())
+    }
+
     /// Returns the [`VecDeque`](crate::VecDeque) stored under `name`.
     pub fn vec_deque<V>(
         &self,
