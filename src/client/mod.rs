@@ -202,6 +202,94 @@ impl<C: Codec> Client<C> {
         crate::JsonBuckets::new(self.core.clone())
     }
 
+    /// Returns the [`BloomFilterNative`](crate::BloomFilterNative) stored under `name`, Redisson's
+    /// `getBloomFilterNative`. Needs Redis 8 or the RedisBloom module.
+    #[doc(alias = "getBloomFilterNative")]
+    pub fn bloom_filter_native(&self, name: impl Into<Arc<str>>) -> crate::BloomFilterNative {
+        crate::BloomFilterNative::new(Key::new(self.core.clone(), name))
+    }
+
+    /// Returns the [`CuckooFilter`](crate::CuckooFilter) stored under `name`, Redisson's `getCuckooFilter`. Needs
+    /// Redis 8 or the RedisBloom module.
+    #[doc(alias = "getCuckooFilter")]
+    pub fn cuckoo_filter<V>(&self, name: impl Into<Arc<str>>) -> crate::CuckooFilter<V, C> {
+        crate::CuckooFilter::new(Key::new(self.core.clone(), name), self.codec.clone())
+    }
+
+    /// Returns the [`TopK`](crate::TopK) stored under `name`, Redisson's `getTopK`. Needs Redis 8 or the RedisBloom
+    /// module.
+    #[doc(alias = "getTopK")]
+    pub fn top_k<V>(&self, name: impl Into<Arc<str>>) -> crate::TopK<V, C> {
+        crate::TopK::new(Key::new(self.core.clone(), name), self.codec.clone())
+    }
+
+    /// Returns the [`CountMin`](crate::CountMin) stored under `name`, Redisson's `getCountMin`. Needs Redis 8 or the
+    /// RedisBloom module.
+    #[doc(alias = "getCountMin")]
+    pub fn count_min<V>(&self, name: impl Into<Arc<str>>) -> crate::CountMin<V, C> {
+        crate::CountMin::new(Key::new(self.core.clone(), name), self.codec.clone())
+    }
+
+    /// Returns the [`PriorityQueue`](crate::PriorityQueue) stored under `name`, ordered by `V`'s [`Ord`] (Redisson's
+    /// natural order), smallest value first.
+    #[doc(alias = "getPriorityQueue")]
+    pub fn priority_queue<V: Ord + 'static>(
+        &self,
+        name: impl Into<Arc<str>>,
+    ) -> crate::collections::priority_queue::PriorityQueue<V, C> {
+        crate::collections::priority_queue::PriorityQueue::new(
+            Key::new(self.core.clone(), name),
+            self.codec.clone(),
+            Arc::new(|a: &V, b: &V| a.cmp(b)),
+            None,
+        )
+    }
+
+    /// Returns the [`PriorityQueue`](crate::PriorityQueue) stored under `name`, ordered by `order`, smallest first.
+    /// `comparator` names the order, Redisson's comparator class: [`try_set_comparator`](crate::PriorityQueue::try_set_comparator)
+    /// records it, and a handle with another name then fails instead of breaking the order.
+    #[doc(alias = "getPriorityQueue")]
+    pub fn priority_queue_by<V: 'static, F>(
+        &self,
+        name: impl Into<Arc<str>>,
+        comparator: impl Into<Arc<str>>,
+        order: F,
+    ) -> crate::collections::priority_queue::PriorityQueue<V, C>
+    where
+        F: Fn(&V, &V) -> std::cmp::Ordering + Send + Sync + 'static,
+    {
+        crate::collections::priority_queue::PriorityQueue::new(
+            Key::new(self.core.clone(), name),
+            self.codec.clone(),
+            Arc::new(order),
+            Some(comparator.into()),
+        )
+    }
+
+    /// Returns the [`BoundedQueue`](crate::BoundedQueue) stored under `name`, Redisson's `RBoundedBlockingQueue`.
+    #[doc(alias = "getBoundedBlockingQueue")]
+    pub fn bounded_queue<V>(
+        &self,
+        name: impl Into<Arc<str>>,
+    ) -> crate::collections::bounded_queue::BoundedQueue<V, C> {
+        crate::collections::bounded_queue::BoundedQueue::new(
+            Key::new(self.core.clone(), name),
+            self.codec.clone(),
+        )
+    }
+
+    /// Returns the [`RingBuffer`](crate::RingBuffer) stored under `name`, Redisson's `RRingBuffer`.
+    #[doc(alias = "getRingBuffer")]
+    pub fn ring_buffer<V>(
+        &self,
+        name: impl Into<Arc<str>>,
+    ) -> crate::collections::ring_buffer::RingBuffer<V, C> {
+        crate::collections::ring_buffer::RingBuffer::new(
+            Key::new(self.core.clone(), name),
+            self.codec.clone(),
+        )
+    }
+
     /// Returns the [`VecDeque`](crate::VecDeque) stored under `name`.
     pub fn vec_deque<V>(
         &self,
@@ -449,6 +537,30 @@ impl<C: Codec> Client<C> {
     /// Returns the [`Lock`] named `name`.
     pub fn lock(&self, name: impl Into<Arc<str>>) -> Lock {
         Lock::new(Key::new(self.core.clone(), name))
+    }
+
+    /// Returns the [`NonReentrantLock`](crate::NonReentrantLock) named `name`, Redisson's `getNonReentrantLock`.
+    #[doc(alias = "getNonReentrantLock")]
+    pub fn non_reentrant_lock(&self, name: impl Into<Arc<str>>) -> crate::NonReentrantLock {
+        crate::NonReentrantLock::new(Key::new(self.core.clone(), name))
+    }
+
+    /// Returns the [`SpinLock`](crate::SpinLock) named `name` with the default exponential back-off (1 ms, ×2, at
+    /// most 128 ms), Redisson's `getSpinLock(name)`.
+    #[doc(alias = "getSpinLock")]
+    pub fn spin_lock(&self, name: impl Into<Arc<str>>) -> crate::SpinLock {
+        crate::SpinLock::with_default_backoff(Key::new(self.core.clone(), name))
+    }
+
+    /// Returns the [`SpinLock`](crate::SpinLock) named `name` waiting with `backoff`, Redisson's
+    /// `getSpinLock(name, backOff)`. A zero delay or multiplier is an [`Error::Config`](crate::Error::Config).
+    #[doc(alias = "getSpinLock")]
+    pub fn spin_lock_with(
+        &self,
+        name: impl Into<Arc<str>>,
+        backoff: crate::BackOff,
+    ) -> crate::Result<crate::SpinLock> {
+        crate::SpinLock::new(Key::new(self.core.clone(), name), backoff)
     }
 
     /// Returns the [`FairLock`] named `name`.

@@ -1,7 +1,8 @@
 use super::scripts::FORCE_UNLOCK;
+use super::spin_lock::BackOff;
 use super::{
-    acquire, channel, force_unlock, hold_count, is_held_by_current, is_locked, unlock_message,
-    LockGuard, Mode, Wait,
+    acquire, acquire_with, channel, force_unlock, hold_count, is_held_by_current, is_locked,
+    unlock_message, LockGuard, Mode, Wait,
 };
 use crate::error::{Error, Result};
 use crate::object::{HasKey, Key};
@@ -18,6 +19,7 @@ pub struct LockRequest<'a> {
     key: &'a Key,
     mode: Mode,
     lease: Option<Duration>,
+    backoff: Option<BackOff>,
 }
 
 impl<'a> LockRequest<'a> {
@@ -26,6 +28,17 @@ impl<'a> LockRequest<'a> {
             key,
             mode,
             lease: None,
+            backoff: None,
+        }
+    }
+
+    /// A request of a [`SpinLock`](crate::SpinLock), which polls with `backoff`.
+    pub(crate) fn spinning(key: &'a Key, backoff: BackOff) -> Self {
+        Self {
+            key,
+            mode: Mode::Spin,
+            lease: None,
+            backoff: Some(backoff),
         }
     }
 
@@ -37,9 +50,17 @@ impl<'a> LockRequest<'a> {
 
     /// Waits at most `timeout` for the lock. The call then resolves to `None` when the time runs out.
     pub fn timeout(self, timeout: Duration) -> PendingTimeout<'a, LockGuard> {
-        let (key, mode, lease) = (self.key, self.mode, self.lease);
-        Pending::new(move |wait| acquire(key, lease, wait.map_or(Wait::Forever, Wait::For), mode))
-            .timeout(timeout)
+        let (key, mode, lease, backoff) = (self.key, self.mode, self.lease, self.backoff);
+        Pending::new(move |wait| {
+            acquire_with(
+                key,
+                lease,
+                wait.map_or(Wait::Forever, Wait::For),
+                mode,
+                backoff,
+            )
+        })
+        .timeout(timeout)
     }
 }
 
@@ -48,9 +69,9 @@ impl<'a> IntoFuture for LockRequest<'a> {
     type IntoFuture = Pin<Box<dyn Future<Output = Self::Output> + Send + 'a>>;
 
     fn into_future(self) -> Self::IntoFuture {
-        let (key, mode, lease) = (self.key, self.mode, self.lease);
+        let (key, mode, lease, backoff) = (self.key, self.mode, self.lease, self.backoff);
         Box::pin(async move {
-            acquire(key, lease, Wait::Forever, mode)
+            acquire_with(key, lease, Wait::Forever, mode, backoff)
                 .await?
                 .ok_or(Error::Timeout)
         })

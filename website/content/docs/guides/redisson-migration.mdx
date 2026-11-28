@@ -28,6 +28,9 @@ redissun is Redisson for Rust: the same objects, data layout and Lua scripts, wi
 | `RHyperLogLog` | `HyperLogLog` |
 | `RBloomFilter` | `BloomFilter` |
 | `RBlockingQueue` | `VecDeque` with `pop_front_wait` |
+| `RPriorityQueue` | `PriorityQueue` |
+| `RBoundedBlockingQueue` | `BoundedQueue` |
+| `RRingBuffer` | `RingBuffer` |
 | `RMapCache` | `HashMapCache` |
 | `RMapCacheNative` | `MapCacheNative` |
 | `RTimeSeries` | `TimeSeries` (experimental) |
@@ -823,6 +826,71 @@ Not available: `subscriptionMode` (redissun subscribes on masters only), load ba
 - `Vec::remove(i)` past the end is `Error::OutOfRange`, also for index 0. Redisson returns `null` for index 0.
 - Values use a serde codec rather than Redisson's Java codecs, so data written with Redisson's default codec is not readable by redissun and the other way round. With `StringCodec` on both sides, plain text values are shared.
 - When a semaphore or latch changes, redissun wakes every waiter and each one tries again. Redisson wakes only as many as there are permits.
+
+## PriorityQueue
+
+| Redisson | redissun |
+|---|---|
+| `getPriorityQueue(name)` | `client.priority_queue::<V>(name)` (natural order, `V: Ord`) or `client.priority_queue_by(name, comparator_name, order)` |
+| `trySetComparator(comparator)` | `try_set_comparator()`, recording the handle's comparator name |
+| `add`, `offer`, `addAll` | `push(&v)`, `extend(values)` |
+| `poll`, `poll(limit)`, `peek`, `element` | `pop()`, `pop_many(n)`, `front()` |
+| `pollLastAndOfferFirstTo(name)` | `pop_back_push_front(&deque)` |
+| `remove(o)`, `removeAll(c)`, `retainAll(c)`, `contains(o)`, `containsAll(c)` | `remove(&v)`, `remove_many(values)`, `retain(predicate)`, `contains(&v)` |
+| `readAll`, `iterator`, `size`, `clear`, `get(index)` | `to_vec()`, `iter()`, `len()`, `clear()`, `get(i)` |
+
+## BoundedQueue
+
+| Redisson | redissun |
+|---|---|
+| `getBoundedBlockingQueue(name)` | `client.bounded_queue::<V>(name)` |
+| `trySetCapacity(n)`, `remainingCapacity()` | `init_capacity(n)`, `remaining_capacity()` |
+| `put(e)`, `offer(e, timeout)` | `push(&v)`, `push(&v).timeout(d)` |
+| `offer(e)`, `add(e)`, `addAll(c)` | `try_push(&v)` (`add` fails with "Queue is full" in Redisson; check the `bool`), `try_extend(values)` |
+| `take()`, `poll(timeout)`, `poll()` | `pop_wait()`, `pop_wait().timeout(d)`, `pop()` |
+| `takeLastAndOfferFirstTo`, `pollLastAndOfferFirstTo(name, timeout)` | `pop_back_push_front_wait(&deque)` |
+| `drainTo(c)`, `drainTo(c, max)`, `remove(o)`, `removeAll(c)`, `clear()` | `drain()`, `pop_many(n)`, `remove_value(&v)`, `remove_values(values)`, `clear()` |
+| `pollFromAny`, `move`, `subscribeOnElements` | not ported |
+
+## RingBuffer
+
+| Redisson | redissun |
+|---|---|
+| `getRingBuffer(name)` | `client.ring_buffer::<V>(name)` |
+| `trySetCapacity(n)`, `setCapacity(n)`, `capacity()`, `remainingCapacity()` | `init_capacity(n)`, `set_capacity(n)`, `capacity()`, `remaining_capacity()` |
+| `add`, `offer`, `addAll` | `push(&v)`, `extend(values)` |
+| `poll`, `peek`, `peekLast`, `readNewest(n)`, `readOldest(n)` | `pop()`, `front()`, `back()`, `newest(n)`, `oldest(n)` |
+
+## SpinLock and NonReentrantLock
+
+| Redisson | redissun |
+|---|---|
+| `getSpinLock(name)`, `getSpinLock(name, backOff)` | `client.spin_lock(name)`, `client.spin_lock_with(name, BackOff::…)` |
+| `LockOptions.ExponentialBackOff`, `LockOptions.ConstantBackOff` | `BackOff::Exponential { initial, max, multiplier }`, `BackOff::Constant(d)` (`BackOff::constant()` for 64 ms) |
+| `getNonReentrantLock(name)` | `client.non_reentrant_lock(name)` |
+| `IllegalMonitorStateException` on re-acquire | `Error::LockReentry(name)` |
+| `lock`, `tryLock`, `tryLock(wait, lease)`, `unlock`, `forceUnlock`, `isLocked`, `isHeldByCurrentThread`, `getHoldCount` | as on `Lock`: `lock()`, `try_lock()`, `lock().timeout(w).lease(l)`, the guard's `unlock()`, `force_unlock()`, `is_locked()`, `is_held_by_current()`, `hold_count()` (spin lock only) |
+| `getNonReentrantFairLock(name)` | not ported |
+
+## BloomFilterNative, CuckooFilter, TopK and CountMin
+
+| Redisson | redissun |
+|---|---|
+| `getBloomFilterNative(name)` | `client.bloom_filter_native(name)`; items are bytes (`&str`, `&[u8]`) |
+| `init(errorRate, capacity)`, `init(BloomFilterInitArgs)` | `init(error_rate, capacity)`, with `.expansion(n)`, `.non_scaling()` |
+| `add(e)`, `add(Collection)`, `insert(BloomFilterInsertArgs)` | `insert(item)`, `insert_many(items)` (a `bool` per item instead of the set of new ones), `insert_with(items)…` |
+| `exists(e)`, `exists(Collection)`, `count()`, `getInfo()`, `getInfo(option)`, `scanDump`, `loadChunk` | `contains`, `contains_many`, `len()`, `info()`, `info_field(..)`, `scan_dump`, `load_chunk` |
+| `getCuckooFilter(name)` | `client.cuckoo_filter::<V>(name)` |
+| `init(capacity)`, `init(CuckooFilterInitArgs)` | `init(capacity)` with `.bucket_size`, `.max_iterations`, `.expansion` |
+| `add(e)`, `addIfAbsent(e)`, `add(args)`, `addIfAbsent(args)` | `insert(&v)`, `try_insert(&v)`, `insert_many(items)…`, `insert_many(items).if_absent()` |
+| `exists`, `remove`, `count`, `getInfo` | `contains`/`contains_many`, `remove`, `count`, `info` |
+| `getTopK(name)` | `client.top_k::<V>(name)` |
+| `init(k)`, `init(TopKInitArgs)` | `init(k)` with `.width`, `.depth`, `.decay` |
+| `add`, `incrementBy`, `contains`, `count`, `list`, `listWithCount`, `getInfo` | `insert`/`insert_many`, `incr_by`/`incr_by_many`, `contains`/`contains_many`, `count`/`count_many`, `list`, `list_with_count` (a `Vec` of pairs), `info` |
+| `getCountMin(name)` | `client.count_min::<V>(name)` |
+| `init(CountMinInitArgs.dimensions(w, d))`, `init(CountMinInitArgs.probability(e, p))` | `init_by_dim(w, d)`, `init_by_prob(e, p)` |
+| `add(e)`, `add(e, n)`, `add(Map)`, `count(e)`, `count(Collection)` | `add(&v)`, `add_by(&v, n)`, `add_many(pairs)`, `count(&v)`, `count_many(items)` (a `Vec` in input order instead of a map) |
+| `mergeWith(CountMinMergeArgs.sources(..).weights(..))`, `getInfo` | `merge_from(&sources, Some(&weights))`, `info` |
 
 ## JsonBucket
 
