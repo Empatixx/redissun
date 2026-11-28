@@ -564,7 +564,7 @@ async fn redisson_alias_list() {
     aliases.sort();
     assert_eq!(aliases, [a1.clone(), a2.clone()]);
     s.del_alias(&a1).await.unwrap();
-    assert_eq!(s.aliases(&index).await.unwrap(), [a2.clone()]);
+    assert_eq!(s.aliases(&index).await.unwrap(), [a2.as_str()]);
     let other = format!("{id}:idx:2");
     s.create_index(&other, &hash(&format!("{id}:x:")), &[Field::text("t1")])
         .await
