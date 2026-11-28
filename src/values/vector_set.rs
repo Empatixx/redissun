@@ -434,7 +434,7 @@ impl VectorSet {
     pub fn iter(&self) -> impl Stream<Item = Result<String>> + '_ {
         stream::try_unfold(Some(None::<String>), move |state| async move {
             let Some(last) = state else {
-                return Ok(None);
+                return Ok::<_, Error>(None);
             };
             let start = match &last {
                 None => Bound::Unbounded,
