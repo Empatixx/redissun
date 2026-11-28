@@ -1,0 +1,24 @@
+---
+title: CountMin
+description: A Count-Min sketch of Redis 8 (CMS.*), Redisson's RCountMin. Experimental.
+---
+
+**Experimental.** A `CountMin` is Redisson's `RCountMin`: a Count-Min sketch of Redis 8 (or RedisBloom) that estimates how often each item was seen, in fixed memory. An estimate is never below the true count.
+
+```rust
+let hits = client.count_min::<String>("hits");
+hits.init_by_dim(2000, 5).await?;     // or init_by_prob(0.001, 0.01)
+hits.add("/home").await?;
+hits.add_by("/about", 3).await?;
+let estimates = hits.count_many(["/home", "/about"]).await?;
+```
+
+| Method | What it does |
+|---|---|
+| `init_by_dim(width, depth)`, `init_by_prob(error, probability)` | `CMS.INITBYDIM`, `CMS.INITBYPROB`; zero dimensions and bounds outside (0, 1) are `Error::Config`. |
+| `add(&v)`, `add_by(&v, n)`, `add_many(pairs)` | `CMS.INCRBY`: the new estimates. |
+| `count(&v)`, `count_many(items)` | `CMS.QUERY`. |
+| `merge_from(&sources, weights)` | `CMS.MERGE`: replaces this sketch with the (weighted) sum of the sources, which need the same width and depth and, in a cluster, the same hash slot. Redisson's `mergeWith`. |
+| `info()` | `CMS.INFO`: width, depth and the total of all increments. |
+
+Items go through the client's codec. Increments are sent once and never retried. On a server without the commands every call is `Error::Unsupported`.

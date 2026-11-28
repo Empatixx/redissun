@@ -4,16 +4,20 @@ pub(crate) mod fair_lock;
 pub(crate) mod fenced_lock;
 mod guard;
 pub(crate) mod multi_lock;
+pub(crate) mod non_reentrant_lock;
 mod request;
 pub(crate) mod rw_lock;
 mod scripts;
+pub(crate) mod spin_lock;
 pub(crate) mod sync;
 mod watchdog;
 
-pub(crate) use acquire::acquire;
+pub(crate) use acquire::{acquire, acquire_with};
 pub use guard::LockGuard;
+pub use non_reentrant_lock::NonReentrantLock;
 pub use request::{Lock, LockRequest};
 pub(crate) use scripts::{READ_FORCE_UNLOCK, READ_IS_LOCKED, WRITE_FORCE_UNLOCK};
+pub use spin_lock::{BackOff, SpinLock};
 pub(crate) use sync::LockSettings;
 
 use crate::client::request::Request;
@@ -35,6 +39,10 @@ pub(crate) enum Mode {
     Write,
     Fair,
     Fenced,
+    /// Redisson's `RedissonNonReentrantLock`: the exclusive lock without reentry.
+    NonReentrant,
+    /// Redisson's `RedissonSpinLock`: no pub/sub, waiters poll with a back-off.
+    Spin,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -130,7 +138,12 @@ async fn release_inner(
                 Bytes::from(fair::channel_prefix(key.name())),
             ],
         ),
-        Mode::Exclusive | Mode::Fenced => (
+        Mode::Spin => (
+            &scripts::SPIN_RELEASE,
+            vec![key.redis_key(), latch.clone()],
+            vec![lease_arg(lease)?, Bytes::from(owner.to_string()), latch_ttl],
+        ),
+        Mode::Exclusive | Mode::Fenced | Mode::NonReentrant => (
             &RELEASE,
             vec![key.redis_key(), latch.clone()],
             vec![
