@@ -1,0 +1,36 @@
+---
+title: PriorityQueue
+description: A distributed priority queue kept sorted in a Redis list, Redisson's RPriorityQueue.
+---
+
+A `PriorityQueue` is Redisson's `RPriorityQueue`: a Redis list that every client keeps in order, so the front is always the smallest value. Values that compare equal stay in the order they were pushed.
+
+```rust
+let jobs = client.priority_queue::<u32>("jobs");   // ordered by `Ord`
+jobs.push(&5).await?;
+jobs.push(&1).await?;
+assert_eq!(jobs.pop().await?, Some(1));
+
+// Another order, with a name the queue records for every client:
+let latest_first = client.priority_queue_by("events", "by-time-desc", |a: &Event, b: &Event| b.at.cmp(&a.at));
+latest_first.try_set_comparator().await?;
+```
+
+| Method | What it does |
+|---|---|
+| `push(&v)`, `extend(values)` | inserts in order, after the values that compare equal. Redisson's `add`, `offer`, `addAll`. |
+| `pop()`, `pop_many(n)` | removes the smallest value(s). Redisson's `poll`, `poll(limit)`. |
+| `pop_back_push_front(&deque)` | moves the largest value to the front of a `VecDeque` (`RPOPLPUSH`). Redisson's `pollLastAndOfferFirstTo`. |
+| `front()`, `get(i)` | the smallest value, or the one at position `i`, without removing it. |
+| `contains(&v)` | whether a value comparing equal is in the queue (binary search). |
+| `remove(&v)`, `remove_many(values)`, `retain(predicate)` | remove one equal value per argument; `retain` keeps the values the predicate accepts. |
+| `to_vec()`, `iter()`, `len()`, `is_empty()`, `clear()` | read and clear; `clear` also deletes the recorded comparator. |
+| `try_set_comparator()`, `comparator()` | record this handle's comparator name if none is recorded; the name, `None` for `Ord`. |
+
+## How it works
+
+Every write takes the lock `redissun_sortedset_lock:{name}` and finds its place by binary search, one `LINDEX` per step, as in Redisson; a push costs O(log n) round trips, plus the lock. Inserts and pops are sent once, never retried.
+
+The order lives in the clients, so every client must use the same one. `priority_queue` orders by `V`'s `Ord`, as Redisson's natural order. `priority_queue_by` takes a comparator name, Redisson's comparator class: `try_set_comparator` stores it in `{name}:redissun_sortedset_comparator`, and a handle whose comparator is another one (or `Ord`, while a name is recorded) gets `Error::Config` from `push`, `remove` and `contains` instead of breaking the order.
+
+Keys: the list `name` and `{name}:redissun_sortedset_comparator`; `Object::del`, `expire` and `rename` cover both.
