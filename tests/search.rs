@@ -1042,7 +1042,8 @@ async fn redisson_hybrid_search_basic_knn_and_combines() {
             &index,
             &query("laptop").vector_search(VectorSearch::Range {
                 radius: 1.0,
-                epsilon: Some(0.01),
+                // `EPSILON` belongs to HNSW; the index is FLAT, as in Redisson's range test.
+                epsilon: None,
             }),
         )
         .await
