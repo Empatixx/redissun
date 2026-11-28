@@ -1,0 +1,27 @@
+---
+title: SpinLock
+description: A reentrant distributed lock whose waiters poll with a back-off instead of using pub/sub, Redisson's spin lock.
+---
+
+A `SpinLock` is Redisson's `getSpinLock`: the same reentrant lock as [`Lock`](/docs/objects/lock), but a waiter does not subscribe to the unlock channel. It tries again after each pause of its back-off, and an unlock publishes nothing. That costs a few more round trips while it waits and needs no pub/sub connection, which suits many short-lived locks.
+
+```rust
+use redissun::BackOff;
+use std::time::Duration;
+
+let lock = client.spin_lock("order:42");                       // exponential: 1 ms, ×2, at most 128 ms
+let lock = client.spin_lock_with("order:42", BackOff::constant())?; // 64 ms every time
+let guard = lock.lock().timeout(Duration::from_secs(5)).await?;
+```
+
+| Method | What it does |
+|---|---|
+| `lock()` | waits until the lock is taken; `.timeout(d)`, `.lease(d)` as on `Lock`. |
+| `try_lock()` | takes it if free, else `None`. |
+| `is_locked()`, `is_held_by_current()`, `hold_count()` | as on `Lock`; it is reentrant. |
+| `force_unlock()` | deletes the lock whoever holds it. |
+| `backoff()` | the `BackOff` this handle waits with. |
+
+`BackOff::Exponential { initial, max, multiplier }` is Redisson's `ExponentialBackOff` (each pause is the last one times `multiplier`, plus up to one millisecond of jitter per failed try, capped at `max`); `BackOff::Constant(d)` is `ConstantBackOff`. A zero delay or multiplier is an `Error::Config`.
+
+The hash, the leases and the watchdog are `Lock`'s; the scripts are Redisson's spin-lock scripts. A spin lock and a `Lock` of the same name exclude each other, but a `Lock` waiter is not woken by a spin lock's unlock (it retries when the lease would have run out).

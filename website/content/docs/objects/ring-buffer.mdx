@@ -1,0 +1,29 @@
+---
+title: RingBuffer
+description: A distributed queue of fixed size that drops its oldest value, Redisson's RRingBuffer.
+---
+
+A `RingBuffer` is Redisson's `RRingBuffer`: a queue in a Redis list of at most `capacity` values. A push to a full buffer drops the oldest value, so the buffer always holds the newest ones.
+
+```rust
+let recent = client.ring_buffer::<String>("recent-logins");
+recent.init_capacity(3).await?;
+for user in ["a", "b", "c", "d"] {
+    recent.push(user).await?;
+}
+assert_eq!(recent.to_vec().await?, ["b", "c", "d"]);
+```
+
+| Method | What it does |
+|---|---|
+| `init_capacity(n)` | sets the capacity once (`SETNX`); `true` if it set it. Redisson's `trySetCapacity`. |
+| `set_capacity(n)` | sets the capacity and drops the oldest values beyond it. |
+| `capacity()`, `remaining_capacity()` | the capacity (0 when none is set) and the free places. |
+| `push(&v)`, `extend(values)` | add at the back and drop the oldest beyond the capacity. Redisson's `add`, `offer`, `addAll`. |
+| `pop()`, `pop_many(n)` | remove the oldest value(s). Redisson's `poll`. |
+| `front()`, `back()` | the oldest and the newest value. Redisson's `peek`, `peekLast`. |
+| `newest(n)`, `oldest(n)` | the newest or oldest `n` values, oldest first. Redisson's `readNewest`, `readOldest`. |
+| `contains(&v)`, `remove_value(&v)`, `to_vec()`, `iter()`, `len()`, `is_empty()` | as on `VecDeque`. |
+| `clear()` | removes the values; the capacity stays. |
+
+The capacity lives in `redissun_rb:{name}`. A push or `remaining_capacity` before a capacity is set is an `Error::Redis` ("capacity is not defined"). Pushes are sent once, never retried. The scripts are Redisson's. `Object::del`, `expire` and `rename` cover both keys.

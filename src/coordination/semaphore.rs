@@ -80,7 +80,7 @@ static DRAIN: LazyLock<Lua> = LazyLock::new(|| {
     )
 });
 
-fn channel(name: &str) -> String {
+pub(crate) fn channel(name: &str) -> String {
     if name.contains('{') {
         format!("redissun_sc:{name}")
     } else {

@@ -183,6 +183,7 @@ pub use client::retry::DelayStrategy;
 pub use client::tls::TlsVerification;
 pub use client::Client;
 pub use codec::{BytesCodec, Codec, JsonCodec, StringCodec};
+pub use collections::bounded_queue::BoundedQueue;
 pub use collections::hash_map::{HashMap, HashMapBuilder};
 pub use collections::hash_map_cache::{
     EntryEvent, EntryEventKind, EntryEvents, EvictionMode, HashMapCache, HashMapCacheBuilder,
@@ -205,6 +206,8 @@ pub use collections::multimap::{
     ListMultimap, ListMultimapCache, ListMultimapCacheNative, SetMultimap, SetMultimapCache,
     SetMultimapCacheNative,
 };
+pub use collections::priority_queue::{PriorityOrder, PriorityQueue};
+pub use collections::ring_buffer::RingBuffer;
 pub use collections::sorted_set::{Aggregate, SortedSet};
 pub use collections::time_series::{
     TimeSeries, TimeSeriesEntry, TimeSeriesEvent, TimeSeriesEventKind, Timestamp,
@@ -225,6 +228,7 @@ pub use locks::fair_lock::FairLock;
 pub use locks::fenced_lock::FencedLock;
 pub use locks::multi_lock::{LockTarget, MultiLock, MultiLockGuard, MultiLockRequest};
 pub use locks::rw_lock::RwLock;
+pub use locks::{BackOff, NonReentrantLock, SpinLock};
 pub use locks::{Lock, LockGuard, LockRequest};
 pub use messaging::delayed_queue::DelayedQueue;
 pub use messaging::reliable::queue::ReliableQueue;
