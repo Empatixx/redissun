@@ -823,3 +823,14 @@ Not available: `subscriptionMode` (redissun subscribes on masters only), load ba
 - `Vec::remove(i)` past the end is `Error::OutOfRange`, also for index 0. Redisson returns `null` for index 0.
 - Values use a serde codec rather than Redisson's Java codecs, so data written with Redisson's default codec is not readable by redissun and the other way round. With `StringCodec` on both sides, plain text values are shared.
 - When a semaphore or latch changes, redissun wakes every waiter and each one tries again. Redisson wakes only as many as there are permits.
+
+## VectorSet
+
+| Redisson | redissun |
+|---|---|
+| `getVectorSet(name)` | `client.vector_set(name)` |
+| `add(VectorAddArgs.element(e).vector(..).reduce(..).quantization(..).explorationFactor(..).attributes(..))` | `add(e, &vector).reduce(..).quantization(..).effort(..).attributes(&t)` |
+| `getSimilar`, `getSimilarEntries`, `getSimilarEntriesWithAttributes` (`VectorSimilarArgs`) | `similar`, `similar_with_scores`, `similar_with_attributes` (`Similar::element(..)` / `Similar::vector(..)` with `count`, `epsilon`, `effort`, `filter`, `filter_effort`, `linear_scan`, `main_thread`) |
+| `getVector`, `getRawVector`, `getAttributes`, `setAttributes` | `vector`, `raw_vector`, `attributes::<T>`, `set_attributes` |
+| `size`, `dimensions`, `getInfo`, `getNeighbors`, `getNeighborEntries` | `len`, `dimensions`, `info`, `neighbors`, `neighbors_with_scores` (one list per level) |
+| `random()`, `random(count)`, `remove`, `contains`, `range(start, end[, count])`, `iterator` | `random`, `random_many`, `remove`, `contains`, `range(Bound, Bound, count)`, `iter` |

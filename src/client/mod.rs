@@ -189,6 +189,12 @@ impl<C: Codec> Client<C> {
         crate::collections::vec::Vec::new(Key::new(self.core.clone(), name), self.codec.clone())
     }
 
+    /// Returns the [`VectorSet`](crate::VectorSet) stored under `name`, Redisson's `getVectorSet`. Needs Redis 8.
+    #[doc(alias = "getVectorSet")]
+    pub fn vector_set(&self, name: impl Into<Arc<str>>) -> crate::VectorSet {
+        crate::VectorSet::new(Key::new(self.core.clone(), name))
+    }
+
     /// Returns the [`VecDeque`](crate::VecDeque) stored under `name`.
     pub fn vec_deque<V>(
         &self,

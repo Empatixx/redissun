@@ -129,6 +129,13 @@ pub mod time_series {
     };
 }
 
+/// The builders and types of [`VectorSet`].
+pub mod vector_set {
+    pub use crate::values::vector_set::{
+        AddVector, Quantization, RawVector, Similar, SimilarEntry, Vector, VectorInfo,
+    };
+}
+
 /// The builders [`VecDeque`] methods return.
 pub mod vec_deque {
     pub use crate::collections::vec_deque::Extend;
@@ -238,3 +245,4 @@ pub use values::buckets::Buckets;
 pub use values::geo::{Geo, GeoMatch, GeoOrder, GeoPoint, GeoSearch, GeoUnit};
 pub use values::hyper_log_log::HyperLogLog;
 pub use values::id_generator::IdGenerator;
+pub use values::vector_set::VectorSet;

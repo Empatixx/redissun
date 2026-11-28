@@ -75,6 +75,7 @@ async fn main() -> redissun::Result<()> {
 | [`FencedLock`](https://empatixx.github.io/redissun/docs/objects/fenced-lock) | hash, string and pub/sub | stable |
 | [`MultiLock`](https://empatixx.github.io/redissun/docs/objects/multi-lock) | the locks it holds | stable |
 | [`SortedSet`](https://empatixx.github.io/redissun/docs/objects/sorted-set) | sorted set | stable |
+| [`VectorSet`](https://empatixx.github.io/redissun/docs/objects/vector-set) | Redis 8 vector set | experimental |
 | [`TimeSeries`](https://empatixx.github.io/redissun/docs/objects/time-series) | values by timestamp with labels, TTL and retention | experimental |
 | [`TimeSeriesNative`, `TimeSeriesNatives`](https://empatixx.github.io/redissun/docs/objects/time-series-native) | Redis 8 time series (`TS.*`) | experimental |
 | [`DelayedQueue`](https://empatixx.github.io/redissun/docs/objects/delayed-queue) | list, sorted set and pub/sub | stable |

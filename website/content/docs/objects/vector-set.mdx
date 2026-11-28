@@ -1,0 +1,30 @@
+---
+title: VectorSet
+description: The vector set type of Redis 8 (VADD, VSIM, ...) - named vectors searched by similarity - Redisson's RVectorSet. Experimental.
+---
+
+**Experimental.** A `VectorSet` is Redisson's `RVectorSet`: the vector set type built into Redis 8. It holds named vectors in an HNSW graph, finds the ones most similar to a vector or to another element, and can keep JSON attributes on each element for searches to filter on.
+
+```rust
+use redissun::vector_set::Similar;
+
+let words = client.vector_set("words");
+words.add("cat", &[0.1f32, 0.9, 0.0]).attributes(&serde_json::json!({"legs": 4})).await?;
+words.add("dog", &[0.2f32, 0.8, 0.1]).await?;
+let near: Vec<(String, f64)> = words
+    .similar_with_scores(&Similar::element("cat").count(5).filter(".legs == 4"))
+    .await?;
+```
+
+| Method | What it does |
+|---|---|
+| `add(element, vector)` with `.reduce(dim)`, `.cas()`, `.quantization(Quantization::…)`, `.effort(ef)`, `.attributes(&T)`, `.max_connections(m)` | `VADD`; `true` for a new element. A `&[f32]` is sent as an `FP32` blob, a `&[f64]` as `VALUES`. |
+| `similar(&Similar)`, `similar_with_scores`, `similar_with_attributes` | `VSIM` by `Similar::element(..)` or `Similar::vector(..)`, with `count`, `epsilon`, `effort`, `filter`, `filter_effort`, `linear_scan` (`TRUTH`), `main_thread` (`NOTHREAD`) |
+| `vector(element)`, `raw_vector(element)` | `VEMB [RAW]` |
+| `attributes::<T>(element)`, `set_attributes(element, &T)` | `VGETATTR`, `VSETATTR` (JSON) |
+| `len()`, `dimensions()`, `info()` | `VCARD`, `VDIM`, `VINFO` |
+| `neighbors(element)`, `neighbors_with_scores(element)` | `VLINKS [WITHSCORES]`, one list per graph level |
+| `random()`, `random_many(n)`, `remove(element)`, `contains(element)` | `VRANDMEMBER`, `VREM`, `VISMEMBER` |
+| `range(start, end, count)`, `iter()` | `VRANGE` in lexicographic order, with `std::ops::Bound`s; `iter` pages through it 10 at a time |
+
+On a server before Redis 8 every call is `Error::Unsupported`.
