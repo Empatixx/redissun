@@ -121,7 +121,11 @@ async fn a_nack_whose_reply_is_lost_redelivers_the_message_once() {
         })
         .await;
     assert_eq!(cutter.cuts(), 1);
-    assert!(nacked.is_ok(), "{nacked:?}");
+    // A nack is sent once: a retry could nack another consumer's delivery of the same message.
+    assert!(
+        nacked.is_err(),
+        "a nack is sent once; it answered {nacked:?}"
+    );
     let again = q.poll().visibility(VISIBILITY).await.unwrap().unwrap();
     assert_eq!(again.payload, "payload");
     assert_eq!(again.deliveries, 2);

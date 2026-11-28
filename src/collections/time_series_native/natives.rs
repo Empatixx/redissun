@@ -179,7 +179,8 @@ impl TimeSeriesNatives {
         let keys: Vec<&str> = series.iter().map(|(k, _)| k.as_str()).collect();
         let replies = self
             .core
-            .query_by_slot(&keys, false, |group| {
+            // `TS.MADD` is not safe to repeat (a retry adds the samples again under `SUM`), so it is sent once, as the single-series `add_many`.
+            .write_once_by_slot(&keys, |group| {
                 let mut cmd = redis::cmd("TS.MADD");
                 for i in group {
                     if let Some((key, samples)) = series.get(*i) {

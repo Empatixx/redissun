@@ -312,3 +312,95 @@ async fn every_operation_runs_on_a_cluster() {
     a.seek(Position::Earliest).await.unwrap();
     assert!(t.delete().await.unwrap());
 }
+
+// Review finding: the log scores ids by millisecond and Redis sorts the ids of one millisecond as text (`T-10` before `T-9`).
+#[tokio::test]
+async fn ids_of_one_millisecond_keep_their_publish_order() {
+    let t = topic(&unique("rt")).await;
+    t.set_config(&TopicConfig::new().retention(Retention::OptionalRetainAll))
+        .await
+        .unwrap();
+    let ids: Vec<String> = t
+        .publish_many((0..12).map(|i| MessageArgs::new(format!("m{i}"))))
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|m| m.id)
+        .collect();
+    let ms = |id: &str| id.split('-').next().unwrap().to_string();
+    assert!(ids.iter().all(|id| ms(id) == ms(&ids[0])), "{ids:?}");
+    let listed: Vec<String> = t
+        .list_all()
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|m| m.payload)
+        .collect();
+    assert_eq!(listed, (0..12).map(|i| format!("m{i}")).collect::<Vec<_>>());
+    let after = t
+        .create_subscription()
+        .position(Position::Id {
+            id: ids[8].clone(),
+            inclusive: false,
+        })
+        .await
+        .unwrap();
+    assert_eq!(after.queue().len().await.unwrap(), 3);
+    let from = t
+        .create_subscription()
+        .position(Position::Id {
+            id: ids[9].clone(),
+            inclusive: true,
+        })
+        .await
+        .unwrap();
+    assert_eq!(from.queue().len().await.unwrap(), 3);
+    let consumer = from.pull_consumer().await.unwrap();
+    let pulled: Vec<String> = consumer
+        .pull_many(10)
+        .await
+        .unwrap()
+        .iter()
+        .map(|d| d.payload.clone())
+        .collect();
+    assert_eq!(pulled, ["m9", "m10", "m11"]);
+}
+
+// Review finding: a publish between the config's delete and its write read the default retention.
+#[tokio::test]
+async fn a_publish_never_sees_a_half_written_config() {
+    let t = topic(&unique("rt")).await;
+    let config = TopicConfig::new().retention(Retention::OptionalRetainAll);
+    t.set_config(&config).await.unwrap();
+    let writer = t.clone();
+    let rewrites = tokio::spawn(async move {
+        for _ in 0..300 {
+            writer.set_config(&config).await.unwrap();
+        }
+    });
+    for i in 0..300 {
+        t.publish(&format!("m{i}"))
+            .await
+            .unwrap_or_else(|e| panic!("publish {i} saw no config: {e}"));
+    }
+    rewrites.await.unwrap();
+    assert_eq!(t.len().await.unwrap(), 300);
+}
+
+#[tokio::test]
+async fn a_zero_visibility_is_rejected() {
+    let t = topic(&unique("rt")).await;
+    assert!(matches!(
+        t.set_config(&TopicConfig::new().visibility(Duration::ZERO))
+            .await,
+        Err(Error::Config(_))
+    ));
+    assert!(matches!(
+        t.create_subscription()
+            .name("s")
+            .visibility(Duration::ZERO)
+            .await,
+        Err(Error::Config(_))
+    ));
+    assert!(!t.has_subscription("s").await.unwrap());
+}

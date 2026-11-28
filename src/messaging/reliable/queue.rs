@@ -313,6 +313,7 @@ impl<V, C: Codec> ReliableQueue<V, C> {
     }
 
     async fn write_config(&self, config: &QueueConfig, if_absent: bool) -> Result<bool> {
+        check_visibility(config.visibility)?;
         let mut args = vec![Bytes::from_static(if if_absent { b"1" } else { b"0" })];
         for (field, value) in config.fields() {
             args.push(Bytes::from_static(field.as_bytes()));
@@ -447,7 +448,8 @@ impl<V, C: Codec> ReliableQueue<V, C> {
             Bytes::from(delay.to_string()),
         ];
         args.extend(ids.iter().map(|id| Bytes::copy_from_slice(id.as_bytes())));
-        let (done, dead): (i64, i64) = self.run(&scripts::NACK, args, false).await?;
+        // Sent once: by the time a retry ran, another consumer could have polled the message again, and the retry would nack that delivery.
+        let (done, dead): (i64, i64) = self.run(&scripts::NACK, args, true).await?;
         if dead > 0 {
             self.move_dead_letters().await?;
         }
@@ -755,21 +757,34 @@ where
         }
         let due = reply.get(1).and_then(crate::reply::number).unwrap_or(-1);
         let dead = reply.get(2).and_then(crate::reply::number).unwrap_or(0);
-        if dead > 0 {
-            self.move_dead_letters().await?;
-        }
-        let deliveries = rows(reply.get(3..).unwrap_or_default())?
-            .into_iter()
-            .filter_map(|row| self.message(row).transpose())
-            .map(|message| {
-                message.map(|message| Delivery {
+        // The script has taken these messages already (or deleted them with `AckMode::Auto`), so nothing below may drop the good ones.
+        let mut deliveries = Vec::new();
+        let mut undecodable = None;
+        for row in rows(reply.get(3..).unwrap_or_default())? {
+            let id = row.0.clone();
+            match self.message(row) {
+                Ok(Some(message)) => deliveries.push(Delivery {
                     queue: self,
                     message,
                     acked: auto,
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
-        Ok((deliveries, due))
+                }),
+                Ok(None) => {}
+                Err(error) => {
+                    tracing::warn!(queue = self.base(), id = %id, %error, "a polled message could not be decoded; it stays unacknowledged and comes back after its visibility");
+                    undecodable.get_or_insert(error);
+                }
+            }
+        }
+        if dead > 0 {
+            if let Err(error) = self.move_dead_letters().await {
+                // The move repeats on a later call; the target skips the ids it has.
+                tracing::warn!(queue = self.base(), %error, "moving dead letters failed; a later call retries");
+            }
+        }
+        match undecodable {
+            Some(error) if deliveries.is_empty() => Err(error),
+            _ => Ok((deliveries, due)),
+        }
     }
 
     pub(crate) async fn poll_wait(
@@ -779,6 +794,9 @@ where
         timeout: Option<Duration>,
         ack_mode: AckMode,
     ) -> Result<Vec<Delivery<'_, V, C>>> {
+        if let Some(visibility) = visibility {
+            check_visibility(visibility)?;
+        }
         let visibility = visibility.map_or(0, millis);
         let auto = ack_mode == AckMode::Auto;
         let Some(timeout) = timeout else {
@@ -1160,4 +1178,12 @@ impl QueueEvents {
             Some((events.recv().await, events))
         })
     }
+}
+
+/// A zero visibility would hand a polled message straight back to the next poll; it is an [`Error::Config`], as every zero time limit is.
+pub(crate) fn check_visibility(visibility: Duration) -> Result<()> {
+    if visibility.is_zero() {
+        return Err(Error::Config("visibility must be at least 1ms".into()));
+    }
+    Ok(())
 }
