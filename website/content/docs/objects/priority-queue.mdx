@@ -3,7 +3,7 @@ title: PriorityQueue
 description: A distributed priority queue kept sorted in a Redis list, Redisson's RPriorityQueue.
 ---
 
-A `PriorityQueue` is Redisson's `RPriorityQueue`: a Redis list that every client keeps in order, so the front is always the smallest value. Values that compare equal stay in the order they were pushed.
+A `PriorityQueue` is Redisson's `RPriorityQueue`: a Redis list that every client keeps in order, so the front is always the smallest value. Values that compare equal stay next to each other, in no defined order, as in Redisson.
 
 ```rust
 let jobs = client.priority_queue::<u32>("jobs");   // ordered by `Ord`
@@ -18,7 +18,7 @@ latest_first.try_set_comparator().await?;
 
 | Method | What it does |
 |---|---|
-| `push(&v)`, `extend(values)` | inserts in order, after the values that compare equal. Redisson's `add`, `offer`, `addAll`. |
+| `push(&v)`, `extend(values)` | inserts in order, next to a value that compares equal. Redisson's `add`, `offer`, `addAll`. |
 | `pop()`, `pop_many(n)` | removes the smallest value(s). Redisson's `poll`, `poll(limit)`. |
 | `pop_back_push_front(&deque)` | moves the largest value to the front of a `VecDeque` (`RPOPLPUSH`). Redisson's `pollLastAndOfferFirstTo`. |
 | `front()`, `get(i)` | the smallest value, or the one at position `i`, without removing it. |

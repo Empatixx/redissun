@@ -217,7 +217,7 @@ where
         lock.release(result).await
     }
 
-    /// Adds `value` after the values that compare equal to it, Redisson's `add` and `offer`.
+    /// Adds `value` in order, right after an equal value if there is one (which one is not defined, as in Redisson), Redisson's `add` and `offer`.
     #[doc(alias = "add")]
     #[doc(alias = "offer")]
     pub async fn push(&self, value: &V) -> Result<()> {

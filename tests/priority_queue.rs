@@ -244,10 +244,12 @@ async fn redisson_size() {
     assert_eq!(q.len().await.unwrap(), 7);
 }
 
-// Own: values that compare equal keep their insertion order, as Redisson's insert after the last equal one.
+// Own: values that compare equal all stay, next to each other; their order among themselves is not defined, as in
+// Redisson, whose binary search inserts after whichever equal value it meets.
 #[tokio::test]
-async fn equal_values_keep_their_insertion_order() {
+async fn equal_values_all_stay_together() {
     let q: Pq<Entry> = queue(&unique("pq")).await;
+    q.push(&e("a")).await.unwrap();
     for value in 0..5 {
         q.push(&Entry {
             key: "same".into(),
@@ -256,14 +258,13 @@ async fn equal_values_keep_their_insertion_order() {
         .await
         .unwrap();
     }
-    let values: Vec<i32> = q
-        .to_vec()
-        .await
-        .unwrap()
-        .into_iter()
-        .map(|e| e.value)
-        .collect();
-    assert_eq!(values, [0, 1, 2, 3, 4]);
+    q.push(&e("z")).await.unwrap();
+    let all = q.to_vec().await.unwrap();
+    assert_eq!(all.first().map(|e| e.key.as_str()), Some("a"));
+    assert_eq!(all.last().map(|e| e.key.as_str()), Some("z"));
+    let mut same: Vec<i32> = all[1..6].iter().map(|e| e.value).collect();
+    same.sort();
+    assert_eq!(same, [0, 1, 2, 3, 4]);
 }
 
 // Own: pushes from many tasks at once keep the list sorted (the lock serialises them).
