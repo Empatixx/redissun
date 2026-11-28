@@ -1078,6 +1078,57 @@ async fn redisson_hybrid_search_basic_knn_and_combines() {
     assert_eq!(keys(&linear), both);
 }
 
+// Own: a range with `EPSILON`, which the server takes only for an HNSW (or SVS-VAMANA) field, not for FLAT.
+#[tokio::test]
+async fn hybrid_range_with_epsilon_on_hnsw() {
+    let (client, s, id) = setup().await;
+    products(&client, &s, &id).await;
+    let index = format!("{id}:hnsw");
+    s.create_index(
+        &index,
+        &json(&format!("{id}:product:")),
+        &[
+            Field::text("$.name").alias("name"),
+            Field::vector(
+                "$.embedding",
+                VectorAlgorithm::Hnsw {
+                    initial_cap: None,
+                    m: None,
+                    ef_construction: None,
+                    ef_runtime: None,
+                    epsilon: None,
+                },
+                VectorType::Float32,
+                4,
+                DistanceMetric::Cosine,
+            )
+            .alias("embedding"),
+        ],
+    )
+    .await
+    .unwrap();
+    indexed(&s, &index).await;
+    let range = s
+        .hybrid_search(
+            &index,
+            &HybridQuery::new("laptop", "@embedding", "$vec")
+                .param("vec", floats(&[0.1, 0.2, 0.3, 0.4]))
+                .vector_search(VectorSearch::Range {
+                    radius: 1.0,
+                    epsilon: Some(0.01),
+                })
+                .limit(0, 10),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        keys(&range),
+        [format!("{id}:product:1"), format!("{id}:product:2")]
+            .into_iter()
+            .collect()
+    );
+}
+
 #[tokio::test]
 async fn redisson_hybrid_search_options() {
     let (client, s, id) = setup().await;
