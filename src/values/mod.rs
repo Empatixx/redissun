@@ -7,4 +7,5 @@ pub(crate) mod buckets;
 pub(crate) mod geo;
 pub(crate) mod hyper_log_log;
 pub(crate) mod id_generator;
+pub(crate) mod json_bucket;
 pub(crate) mod vector_set;

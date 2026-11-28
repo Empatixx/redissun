@@ -1,4 +1,8 @@
-use super::scripts::{ACQUIRE, FENCED_ACQUIRE, READ_ACQUIRE, WRITE_ACQUIRE};
+use super::scripts::{
+    ACQUIRE, FENCED_ACQUIRE, NON_REENTRANT_ACQUIRE, READ_ACQUIRE, REENTRY_ERR, SPIN_ACQUIRE,
+    WRITE_ACQUIRE,
+};
+use super::spin_lock::BackOff;
 use super::sync::{synced_eval, with_sync_retry};
 use super::{
     channel, fair, lease_arg, release_inner, timeout_prefix, token_key, watchdog, write_field,
@@ -48,6 +52,20 @@ fn acquire_call(
     Ok(match mode {
         Mode::Exclusive => (
             &ACQUIRE,
+            vec![key.redis_key()],
+            vec![argument, Bytes::from(owner.to_string())],
+        ),
+        Mode::NonReentrant => (
+            &NON_REENTRANT_ACQUIRE,
+            vec![key.redis_key()],
+            vec![
+                argument,
+                Bytes::from(owner.to_string()),
+                Bytes::from_static(REENTRY_ERR.as_bytes()),
+            ],
+        ),
+        Mode::Spin => (
+            &SPIN_ACQUIRE,
             vec![key.redis_key()],
             vec![argument, Bytes::from(owner.to_string())],
         ),
@@ -109,6 +127,11 @@ async fn try_acquire(
                 let _ = release_inner(key, owner, lease, mode, &request).await;
                 Err(Error::NoSyncedReplicas)
             }
+            Err(Error::Redis(message))
+                if mode == Mode::NonReentrant && message.contains(REENTRY_ERR) =>
+            {
+                Err(Error::LockReentry(key.name().to_string()))
+            }
             Err(error) => Err(error),
             Ok(value) => outcome(mode, value),
         }
@@ -165,6 +188,20 @@ pub(crate) async fn acquire(
     wait: Wait,
     mode: Mode,
 ) -> Result<Option<LockGuard>> {
+    acquire_with(key, lease, wait, mode, None).await
+}
+
+/// [`acquire`] with the back-off of a [`SpinLock`](crate::SpinLock), which polls instead of waiting on a channel.
+pub(crate) async fn acquire_with(
+    key: &Key,
+    lease: Option<Duration>,
+    wait: Wait,
+    mode: Mode,
+    backoff: Option<BackOff>,
+) -> Result<Option<LockGuard>> {
+    if mode == Mode::Spin {
+        return acquire_spinning(key, lease, wait, backoff.unwrap_or_default()).await;
+    }
     let core = &key.core;
     let owner = core.owner();
     let watchdog = lease.is_none();
@@ -271,5 +308,42 @@ pub(crate) async fn acquire(
                 }
             }
         }
+    }
+}
+
+/// Redisson's `RedissonSpinLock.lock` and `tryLock`: try, then sleep the back-off's next pause and try again, until
+/// the lock is taken or the wait is over. Nothing is subscribed, so an unlock wakes nobody.
+async fn acquire_spinning(
+    key: &Key,
+    lease: Option<Duration>,
+    wait: Wait,
+    backoff: BackOff,
+) -> Result<Option<LockGuard>> {
+    let owner = key.core.owner();
+    let watchdog = lease.is_none();
+    let lease = lease.unwrap_or(key.core.lock_lease);
+    lease_arg(lease)?;
+    let started = Instant::now();
+    let fair_wait = Duration::ZERO;
+    let mut pauses = backoff.pauses();
+    loop {
+        if let Attempt::Acquired(guard) =
+            attempt(key, &owner, lease, watchdog, Mode::Spin, wait, fair_wait).await?
+        {
+            return Ok(Some(guard));
+        }
+        let remaining = match wait {
+            Wait::Once => return Ok(None),
+            Wait::Forever => None,
+            Wait::For(wait) => {
+                let elapsed = started.elapsed();
+                if elapsed >= wait {
+                    return Ok(None);
+                }
+                Some(wait - elapsed)
+            }
+        };
+        let pause = pauses.next_pause();
+        tokio::time::sleep(remaining.map_or(pause, |left| pause.min(left))).await;
     }
 }

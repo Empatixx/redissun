@@ -1,0 +1,51 @@
+---
+title: Search
+description: The query engine of Redis 8 (FT.*) - full-text, numeric, tag, geo, vector and hybrid queries and aggregations - Redisson's RSearch. Experimental.
+---
+
+**Experimental.** `client.search()` is Redisson's `RSearch`: the query engine of Redis 8 (or the RediSearch module). An index covers hashes or JSON documents whose keys start with given prefixes, and keeps itself up to date as they change. An index is not a key, so `Search` is a handle on the client and every method names the index.
+
+```rust
+use redissun::search::{Field, IndexOptions, IndexType, QueryOptions, SortMode};
+
+let search = client.search();
+search
+    .create_index(
+        "idx:docs",
+        &IndexOptions::new().on(IndexType::Hash).prefix(["doc:"]),
+        &[Field::text("title"), Field::numeric("year").sortable(SortMode::Normalized)],
+    )
+    .await?;
+let found = search.search("idx:docs", "@title:redis", &QueryOptions::new().limit(0, 10)).await?;
+for doc in &found.documents {
+    println!("{} {:?}", doc.id, doc.get("title"));
+}
+```
+
+## Indexes
+
+| Method | What it does |
+|---|---|
+| `create_index(name, &IndexOptions, &[Field])` | `FT.CREATE`. `IndexOptions`: `on`, `prefix`, `filter`, `language`, `language_field`, `score`, `score_field`, `payload_field`, `max_text_fields`, `temporary`, `no_offsets`, `no_hl`, `no_fields`, `no_freqs`, `stopwords`, `skip_initial_scan`. |
+| `Field::text`, `tag`, `numeric`, `geo`, `geo_shape`, `vector` | the field kinds, with `.alias(..)` (`AS`), `.sortable(SortMode)`, `.no_index()`, `.index_missing()`, and per kind `no_stem`, `phonetic`, `weight`, `with_suffix_trie`, `index_empty`, `case_sensitive`, `separator`, `coordinates`. Vectors: `VectorAlgorithm::Flat`, `Hnsw` or `SvsVamana` with their settings, `VectorType`, the dimension and `DistanceMetric`. |
+| `alter(name, skip_initial_scan, &[Field])` | `FT.ALTER … SCHEMA ADD` |
+| `drop_index`, `drop_index_and_documents` | `FT.DROPINDEX [DD]` |
+| `has_index`, `indexes`, `info` | Redisson's `hasIndex` script, `FT._LIST`, `FT.INFO` (counts as fields, everything as JSON in `raw`) |
+| `add_alias`, `del_alias`, `update_alias`, `aliases` | `FT.ALIAS*` |
+
+## Queries
+
+| Method | What it does |
+|---|---|
+| `search(index, query, &QueryOptions)` | `FT.SEARCH`. `QueryOptions`: `no_content`, `verbatim`, `no_stopwords`, `with_scores`, `with_sort_keys`, `numeric_filter`, `geo_filter`, `in_keys`, `in_fields`, `returns`, `summarize`, `highlight`, `slop`, `timeout`, `in_order`, `language`, `expander`, `scorer`, `explain_score`, `sort_by`, `limit`, `param`, `dialect` (`PARAMS` needs dialect 2 or more, as Redisson checks). A `SearchResult` holds the total and the `Document`s, each with its id, score, sort key and attributes (`get(name)`, `json::<T>(name)`). |
+| `aggregate(index, query, &AggregationOptions)` | `FT.AGGREGATE`: `verbatim`, `load`, `load_all`, `timeout`, `group_by(GroupBy::new([..]).reduce(Reducer::count()…))`, `sort_by`, `sort_max`, `sort_with_count`, `apply`, `limit`, `filter`, `with_cursor`, `param`, `dialect`. |
+| `aggregate_stream(index, query, &options)` | every row, read through a cursor page by page; Redisson's iterable `aggregate`. |
+| `read_cursor`, `del_cursor` | `FT.CURSOR READ`, `FT.CURSOR DEL` |
+| `hybrid_search(index, &HybridQuery)` | `FT.HYBRID` (Redis 8.4+): a text query and a vector similarity (`VectorSearch::Knn` or `Range`) fused by `Combine::Rrf` or `Linear`, with `load`, `group_by`, `apply`, `sort_by`, `no_sort`, `post_filter`, `limit`, `timeout`, `param`. |
+| `profile_search`, `profile_aggregate` | `FT.PROFILE`: the result and the profile as JSON. |
+
+## Dictionaries, spelling, synonyms and settings
+
+`dict_add`, `dict_del`, `dict_dump` (`FT.DICT*`); `spellcheck(index, query, &SpellcheckOptions)` with `distance`, `include`, `exclude`, `dialect` returns each misspelled term with its suggestions and scores; `synonyms` and `update_synonyms` (`FT.SYNDUMP`, `FT.SYNUPDATE`); `config` and `set_config` (`FT.CONFIG`).
+
+Values come back as the bytes the server sends: text for hash fields, JSON text for the attributes of a JSON index (`$` is the whole document). On a server without the commands every call is `Error::Unsupported`.

@@ -252,3 +252,72 @@ pub(crate) static READ_IS_LOCKED: LazyLock<Lua> = LazyLock::new(|| {
         return 0",
     )
 });
+
+/// Redisson's `RedissonNonReentrantLock` acquire: a second acquire by the holder is the error reply `ARGV[3]`.
+pub(super) static NON_REENTRANT_ACQUIRE: LazyLock<Lua> = LazyLock::new(|| {
+    Lua::from_lua(
+        "if redis.call('exists', KEYS[1]) == 0 then
+            redis.call('hincrby', KEYS[1], ARGV[2], 1)
+            redis.call('pexpire', KEYS[1], ARGV[1])
+            return nil
+        end
+        if redis.call('hexists', KEYS[1], ARGV[2]) == 1 then
+            return redis.error_reply(ARGV[3])
+        end
+        return redis.call('pttl', KEYS[1])",
+    )
+});
+
+/// The error reply of [`NON_REENTRANT_ACQUIRE`], Redisson's `REENTRY_ERR`.
+pub(super) const REENTRY_ERR: &str = "NON_REENTRANT_REACQUIRE";
+
+/// Redisson's `RedissonSpinLock` acquire.
+pub(super) static SPIN_ACQUIRE: LazyLock<Lua> = LazyLock::new(|| {
+    Lua::from_lua(
+        "if (redis.call('exists', KEYS[1]) == 0) then
+            redis.call('hincrby', KEYS[1], ARGV[2], 1)
+            redis.call('pexpire', KEYS[1], ARGV[1])
+            return nil
+        end
+        if (redis.call('hexists', KEYS[1], ARGV[2]) == 1) then
+            redis.call('hincrby', KEYS[1], ARGV[2], 1)
+            redis.call('pexpire', KEYS[1], ARGV[1])
+            return nil
+        end
+        return redis.call('pttl', KEYS[1])",
+    )
+});
+
+/// Redisson's `RedissonSpinLock` unlock: no message, since nobody waits on a channel.
+pub(super) static SPIN_RELEASE: LazyLock<Lua> = LazyLock::new(|| {
+    Lua::from_lua(
+        "local val = redis.call('get', KEYS[2])
+        if val ~= false then
+            return tonumber(val)
+        end
+        if (redis.call('hexists', KEYS[1], ARGV[2]) == 0) then
+            return nil
+        end
+        local counter = redis.call('hincrby', KEYS[1], ARGV[2], -1)
+        if (counter > 0) then
+            redis.call('pexpire', KEYS[1], ARGV[1])
+            redis.call('set', KEYS[2], 0, 'px', ARGV[3])
+            return 0
+        else
+            redis.call('del', KEYS[1])
+            redis.call('set', KEYS[2], 1, 'px', ARGV[3])
+            return 1
+        end",
+    )
+});
+
+/// Redisson's `RedissonSpinLock.forceUnlock`.
+pub(super) static SPIN_FORCE_UNLOCK: LazyLock<Lua> = LazyLock::new(|| {
+    Lua::from_lua(
+        "if (redis.call('del', KEYS[1]) == 1) then
+            return 1
+        else
+            return 0
+        end",
+    )
+});

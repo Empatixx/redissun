@@ -1,3 +1,4 @@
+pub(crate) mod bounded_queue;
 pub(crate) mod hash_map;
 pub(crate) mod hash_map_cache;
 pub(crate) mod hash_set;
@@ -9,6 +10,8 @@ pub(crate) mod local_cached_map_cache;
 pub(crate) mod map;
 pub(crate) mod map_cache_native;
 pub(crate) mod multimap;
+pub(crate) mod priority_queue;
+pub(crate) mod ring_buffer;
 pub(crate) mod sorted_set;
 pub(crate) mod time_series;
 pub(crate) mod time_series_native;

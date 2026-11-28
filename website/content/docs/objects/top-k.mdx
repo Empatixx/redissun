@@ -1,0 +1,25 @@
+---
+title: TopK
+description: The k most frequent items of a stream, Redis 8's TOPK.*, Redisson's RTopK. Experimental.
+---
+
+**Experimental.** A `TopK` is Redisson's `RTopK`: the `k` most frequent items seen, estimated by a HeavyKeeper sketch that Redis 8 (or RedisBloom) keeps.
+
+```rust
+let pages = client.top_k::<String>("popular-pages");
+pages.init(10).await?;
+if let Some(pushed_out) = pages.insert("/home").await? { /* … */ }
+let top: Vec<(String, u64)> = pages.list_with_count().await?;
+```
+
+| Method | What it does |
+|---|---|
+| `init(k)` with `.width`, `.depth`, `.decay` | `TOPK.RESERVE`; setting any of the three sends all, with Redisson's defaults 8, 7 and 0.9 for the others. |
+| `insert(&v)`, `insert_many(items)` | `TOPK.ADD`: the item each one pushed out of the top `k`, if any. Redisson's `add`. |
+| `incr_by(&v, n)`, `incr_by_many(pairs)` | `TOPK.INCRBY`. Redisson's `incrementBy`. |
+| `contains(&v)`, `contains_many(items)` | `TOPK.QUERY`: whether the item is in the top `k`. |
+| `count(&v)`, `count_many(items)` | `TOPK.COUNT`: the estimated count. |
+| `list()`, `list_with_count()` | `TOPK.LIST [WITHCOUNT]`, most frequent first. |
+| `info()` | `TOPK.INFO`: `k`, width, depth, decay. |
+
+Items go through the client's codec. Adds and increments are sent once and never retried. On a server without the commands every call is `Error::Unsupported`.

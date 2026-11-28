@@ -63,13 +63,19 @@ async fn main() -> redissun::Result<()> {
 |---|---|---|
 | [`Bucket`](https://empatixx.github.io/redissun/docs/objects/bucket) | string | stable |
 | [`Buckets`](https://empatixx.github.io/redissun/docs/objects/buckets) | strings | stable |
+| [`JsonBucket`](https://empatixx.github.io/redissun/docs/objects/json-bucket) | Redis 8 `JSON.*` | experimental |
 | [`HashMap`](https://empatixx.github.io/redissun/docs/objects/hash-map) | hash | stable |
 | [`Vec`](https://empatixx.github.io/redissun/docs/objects/vec) | list | stable |
 | [`VecDeque`](https://empatixx.github.io/redissun/docs/objects/vec-deque) | list | stable |
+| [`PriorityQueue`](https://empatixx.github.io/redissun/docs/objects/priority-queue) | list | experimental |
+| [`BoundedQueue`](https://empatixx.github.io/redissun/docs/objects/bounded-queue) | list | experimental |
+| [`RingBuffer`](https://empatixx.github.io/redissun/docs/objects/ring-buffer) | list | experimental |
 | [`HashSet`](https://empatixx.github.io/redissun/docs/objects/hash-set) | set | stable |
 | [`LocalCachedMap`](https://empatixx.github.io/redissun/docs/objects/local-cached-map) | hash and pub/sub | stable |
 | [`LocalCachedMapCache`](https://empatixx.github.io/redissun/docs/objects/local-cached-map-cache) | `HashMapCache`'s layout, a local cache and pub/sub | experimental |
 | [`Lock`](https://empatixx.github.io/redissun/docs/objects/lock) | hash and pub/sub | stable |
+| [`SpinLock`](https://empatixx.github.io/redissun/docs/objects/spin-lock) | hash | experimental |
+| [`NonReentrantLock`](https://empatixx.github.io/redissun/docs/objects/non-reentrant-lock) | hash and pub/sub | experimental |
 | [`RwLock`](https://empatixx.github.io/redissun/docs/objects/rw-lock) | hash, set, strings and pub/sub | stable |
 | [`FairLock`](https://empatixx.github.io/redissun/docs/objects/fair-lock) | hash, list, sorted set and pub/sub | stable |
 | [`FencedLock`](https://empatixx.github.io/redissun/docs/objects/fenced-lock) | hash, string and pub/sub | stable |
@@ -84,6 +90,10 @@ async fn main() -> redissun::Result<()> {
 | [`BitSet`](https://empatixx.github.io/redissun/docs/objects/bit-set) | string | stable |
 | [`HyperLogLog`](https://empatixx.github.io/redissun/docs/objects/hyper-log-log) | HyperLogLog | stable |
 | [`BloomFilter`](https://empatixx.github.io/redissun/docs/objects/bloom-filter) | string and hash | stable |
+| [`BloomFilterNative`](https://empatixx.github.io/redissun/docs/objects/bloom-filter-native) | Redis 8 `BF.*` | experimental |
+| [`CuckooFilter`](https://empatixx.github.io/redissun/docs/objects/cuckoo-filter) | Redis 8 `CF.*` | experimental |
+| [`TopK`](https://empatixx.github.io/redissun/docs/objects/top-k) | Redis 8 `TOPK.*` | experimental |
+| [`CountMin`](https://empatixx.github.io/redissun/docs/objects/count-min) | Redis 8 `CMS.*` | experimental |
 | [`HashMapCache`](https://empatixx.github.io/redissun/docs/objects/hash-map-cache) | hash, sorted sets, strings and pub/sub (Redisson's `RMapCache` layout) | stable |
 | [`MapCacheNative`](https://empatixx.github.io/redissun/docs/objects/map-cache-native) | hash with per-field TTL (Redis 7.4+) | experimental |
 | [`HashSetCache`](https://empatixx.github.io/redissun/docs/objects/hash-set-cache) | sorted set | stable |
@@ -108,6 +118,7 @@ async fn main() -> redissun::Result<()> {
 | [`CountDownLatch`](https://empatixx.github.io/redissun/docs/objects/count-down-latch) | string and pub/sub | stable |
 | [`RateLimiter`](https://empatixx.github.io/redissun/docs/objects/rate-limiter) | hash, string and sorted set | stable |
 | [`Gcra`](https://empatixx.github.io/redissun/docs/objects/gcra) | hash and a timestamp key | experimental |
+| [`Search`](https://empatixx.github.io/redissun/docs/objects/search) | Redis 8 `FT.*` | experimental |
 | [`Keys`](https://empatixx.github.io/redissun/docs/objects/keys) | any key, on every master | stable |
 | [`Nodes`](https://empatixx.github.io/redissun/docs/guides/nodes) | the servers of the client | stable |
 | [`Batch`](https://empatixx.github.io/redissun/docs/objects/batch) | the commands it holds | experimental |

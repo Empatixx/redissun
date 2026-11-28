@@ -28,6 +28,9 @@ redissun is Redisson for Rust: the same objects, data layout and Lua scripts, wi
 | `RHyperLogLog` | `HyperLogLog` |
 | `RBloomFilter` | `BloomFilter` |
 | `RBlockingQueue` | `VecDeque` with `pop_front_wait` |
+| `RPriorityQueue` | `PriorityQueue` |
+| `RBoundedBlockingQueue` | `BoundedQueue` |
+| `RRingBuffer` | `RingBuffer` |
 | `RMapCache` | `HashMapCache` |
 | `RMapCacheNative` | `MapCacheNative` |
 | `RTimeSeries` | `TimeSeries` (experimental) |
@@ -823,6 +826,100 @@ Not available: `subscriptionMode` (redissun subscribes on masters only), load ba
 - `Vec::remove(i)` past the end is `Error::OutOfRange`, also for index 0. Redisson returns `null` for index 0.
 - Values use a serde codec rather than Redisson's Java codecs, so data written with Redisson's default codec is not readable by redissun and the other way round. With `StringCodec` on both sides, plain text values are shared.
 - When a semaphore or latch changes, redissun wakes every waiter and each one tries again. Redisson wakes only as many as there are permits.
+
+## PriorityQueue
+
+| Redisson | redissun |
+|---|---|
+| `getPriorityQueue(name)` | `client.priority_queue::<V>(name)` (natural order, `V: Ord`) or `client.priority_queue_by(name, comparator_name, order)` |
+| `trySetComparator(comparator)` | `try_set_comparator()`, recording the handle's comparator name |
+| `add`, `offer`, `addAll` | `push(&v)`, `extend(values)` |
+| `poll`, `poll(limit)`, `peek`, `element` | `pop()`, `pop_many(n)`, `front()` |
+| `pollLastAndOfferFirstTo(name)` | `pop_back_push_front(&deque)` |
+| `remove(o)`, `removeAll(c)`, `retainAll(c)`, `contains(o)`, `containsAll(c)` | `remove(&v)`, `remove_many(values)`, `retain(predicate)`, `contains(&v)` |
+| `readAll`, `iterator`, `size`, `clear`, `get(index)` | `to_vec()`, `iter()`, `len()`, `clear()`, `get(i)` |
+
+## BoundedQueue
+
+| Redisson | redissun |
+|---|---|
+| `getBoundedBlockingQueue(name)` | `client.bounded_queue::<V>(name)` |
+| `trySetCapacity(n)`, `remainingCapacity()` | `init_capacity(n)`, `remaining_capacity()` |
+| `put(e)`, `offer(e, timeout)` | `push(&v)`, `push(&v).timeout(d)` |
+| `offer(e)`, `add(e)`, `addAll(c)` | `try_push(&v)` (`add` fails with "Queue is full" in Redisson; check the `bool`), `try_extend(values)` |
+| `take()`, `poll(timeout)`, `poll()` | `pop_wait()`, `pop_wait().timeout(d)`, `pop()` |
+| `takeLastAndOfferFirstTo`, `pollLastAndOfferFirstTo(name, timeout)` | `pop_back_push_front_wait(&deque)` |
+| `drainTo(c)`, `drainTo(c, max)`, `remove(o)`, `removeAll(c)`, `clear()` | `drain()`, `pop_many(n)`, `remove_value(&v)`, `remove_values(values)`, `clear()` |
+| `pollFromAny`, `move`, `subscribeOnElements` | not ported |
+
+## RingBuffer
+
+| Redisson | redissun |
+|---|---|
+| `getRingBuffer(name)` | `client.ring_buffer::<V>(name)` |
+| `trySetCapacity(n)`, `setCapacity(n)`, `capacity()`, `remainingCapacity()` | `init_capacity(n)`, `set_capacity(n)`, `capacity()`, `remaining_capacity()` |
+| `add`, `offer`, `addAll` | `push(&v)`, `extend(values)` |
+| `poll`, `peek`, `peekLast`, `readNewest(n)`, `readOldest(n)` | `pop()`, `front()`, `back()`, `newest(n)`, `oldest(n)` |
+
+## SpinLock and NonReentrantLock
+
+| Redisson | redissun |
+|---|---|
+| `getSpinLock(name)`, `getSpinLock(name, backOff)` | `client.spin_lock(name)`, `client.spin_lock_with(name, BackOff::…)` |
+| `LockOptions.ExponentialBackOff`, `LockOptions.ConstantBackOff` | `BackOff::Exponential { initial, max, multiplier }`, `BackOff::Constant(d)` (`BackOff::constant()` for 64 ms) |
+| `getNonReentrantLock(name)` | `client.non_reentrant_lock(name)` |
+| `IllegalMonitorStateException` on re-acquire | `Error::LockReentry(name)` |
+| `lock`, `tryLock`, `tryLock(wait, lease)`, `unlock`, `forceUnlock`, `isLocked`, `isHeldByCurrentThread`, `getHoldCount` | as on `Lock`: `lock()`, `try_lock()`, `lock().timeout(w).lease(l)`, the guard's `unlock()`, `force_unlock()`, `is_locked()`, `is_held_by_current()`, `hold_count()` (spin lock only) |
+| `getNonReentrantFairLock(name)` | not ported |
+
+## BloomFilterNative, CuckooFilter, TopK and CountMin
+
+| Redisson | redissun |
+|---|---|
+| `getBloomFilterNative(name)` | `client.bloom_filter_native(name)`; items are bytes (`&str`, `&[u8]`) |
+| `init(errorRate, capacity)`, `init(BloomFilterInitArgs)` | `init(error_rate, capacity)`, with `.expansion(n)`, `.non_scaling()` |
+| `add(e)`, `add(Collection)`, `insert(BloomFilterInsertArgs)` | `insert(item)`, `insert_many(items)` (a `bool` per item instead of the set of new ones), `insert_with(items)…` |
+| `exists(e)`, `exists(Collection)`, `count()`, `getInfo()`, `getInfo(option)`, `scanDump`, `loadChunk` | `contains`, `contains_many`, `len()`, `info()`, `info_field(..)`, `scan_dump`, `load_chunk` |
+| `getCuckooFilter(name)` | `client.cuckoo_filter::<V>(name)` |
+| `init(capacity)`, `init(CuckooFilterInitArgs)` | `init(capacity)` with `.bucket_size`, `.max_iterations`, `.expansion` |
+| `add(e)`, `addIfAbsent(e)`, `add(args)`, `addIfAbsent(args)` | `insert(&v)`, `try_insert(&v)`, `insert_many(items)…`, `insert_many(items).if_absent()` |
+| `exists`, `remove`, `count`, `getInfo` | `contains`/`contains_many`, `remove`, `count`, `info` |
+| `getTopK(name)` | `client.top_k::<V>(name)` |
+| `init(k)`, `init(TopKInitArgs)` | `init(k)` with `.width`, `.depth`, `.decay` |
+| `add`, `incrementBy`, `contains`, `count`, `list`, `listWithCount`, `getInfo` | `insert`/`insert_many`, `incr_by`/`incr_by_many`, `contains`/`contains_many`, `count`/`count_many`, `list`, `list_with_count` (a `Vec` of pairs), `info` |
+| `getCountMin(name)` | `client.count_min::<V>(name)` |
+| `init(CountMinInitArgs.dimensions(w, d))`, `init(CountMinInitArgs.probability(e, p))` | `init_by_dim(w, d)`, `init_by_prob(e, p)` |
+| `add(e)`, `add(e, n)`, `add(Map)`, `count(e)`, `count(Collection)` | `add(&v)`, `add_by(&v, n)`, `add_many(pairs)`, `count(&v)`, `count_many(items)` (a `Vec` in input order instead of a map) |
+| `mergeWith(CountMinMergeArgs.sources(..).weights(..))`, `getInfo` | `merge_from(&sources, Some(&weights))`, `info` |
+
+## JsonBucket
+
+| Redisson | redissun |
+|---|---|
+| `getJsonBucket(name, codec)` | `client.json_bucket::<V>(name)`; always JSON through serde |
+| `get()`, `get(codec, paths…)` | `get()`, `get_path::<T>(path)`, `get_paths::<T>(&paths)` |
+| `set(v)`, `set(v, ttl)`, `setAndKeepTTL(v)`, `setIfAbsent(v[, ttl])`, `setIfExists(v[, ttl])` | `set(&v)`, `.ttl(d)`, `.keep_ttl()`, `try_set(&v)…`, `update(&v)…` |
+| `set(path, v[, fpha])`, `setIfAbsent(path, v)`, `trySet(path, v)`, `setIfExists(path, v)` | `set_path(path, &v)` with `.fpha(..)`, `.if_absent()`, `.if_exists()` |
+| `compareAndSet(path, expect, update)`, `getAndSet(codec, path, v)`, `merge`, `delete(path)`, `clear[(path)]` | `compare_and_set_path`, `get_and_set_path`, `merge`, `remove_path`, `clear`/`clear_path` |
+| `getAndDelete`, `getAndExpire`, `getAndClearExpire` | `take()`, `get_and_expire[_at]`, `get_and_persist()` |
+| `stringSize`, `stringAppend`, `arrayAppend`, `arrayInsert`, `arrayIndex`, `arraySize`, `arrayTrim` (+ `…Multi`) | `string_len`, `string_append`, `array_append`, `array_insert`, `array_index`, `array_len`, `array_trim` (+ `…_all`) |
+| `arrayPollLast`, `arrayPollFirst`, `arrayPop` (+ `…Multi`) | `array_pop`, `array_pop_front`, `array_pop_at` (+ `…_all`) |
+| `incrementAndGet`, `countKeys`, `getKeys`, `toggle`, `getType` (+ `…Multi`) | `incr_by`, `object_len[_path]`, `object_keys[_path]`, `toggle`, `json_type[_path]` (+ `…_all`) |
+| `getJsonBuckets(codec)`: `get(keys…)`, `get(codec, path, keys…)`, `set(map)`, `set(codec, path, map)` | `client.json_buckets::<V>()`: `get(&keys)`, `get_path(path, &keys)`, `set(&entries)`, `set_path(path, &entries)` |
+
+## Search
+
+| Redisson | redissun |
+|---|---|
+| `getSearch([codec])` | `client.search()`; values come back as bytes |
+| `createIndex(name, IndexOptions, FieldIndex…)`, `alter` | `create_index(name, &IndexOptions, &[Field])`, `alter(name, skip, &[Field])` |
+| `FieldIndex.text/tag/numeric/geo/geoShape(..)`, `flatVector`, `hnswVector`, `svsVamanaVector` | `Field::text/tag/numeric/geo/geo_shape(..)`, `Field::vector(name, VectorAlgorithm::Flat/Hnsw/SvsVamana {..}, type, dim, metric)` |
+| `search(index, query, QueryOptions)` | `search(index, query, &QueryOptions)` → `SearchResult { total, documents }` |
+| `aggregate(index, query, AggregationOptions)`, iterable `aggregate(.., IterableAggregationOptions)` | `aggregate(..)`, `aggregate_stream(..)` |
+| `readCursor`, `delCursor`, `profileSearch`, `profileAggregate`, `hybridSearch` | `read_cursor`, `del_cursor`, `profile_search`, `profile_aggregate`, `hybrid_search(index, &HybridQuery)` |
+| `addAlias`, `delAlias`, `updateAlias`, `getAliases`, `getConfig`, `setConfig` | `add_alias`, `del_alias`, `update_alias`, `aliases`, `config`, `set_config` |
+| `addDict`, `delDict`, `dumpDict`, `spellcheck`, `dumpSynonyms`, `updateSynonyms` | `dict_add`, `dict_del`, `dict_dump`, `spellcheck`, `synonyms`, `update_synonyms` |
+| `dropIndex`, `dropIndexAndDocuments`, `info`, `hasIndex`, `getIndexes` | `drop_index`, `drop_index_and_documents`, `info`, `has_index`, `indexes` |
 
 ## VectorSet
 

@@ -1,0 +1,36 @@
+---
+title: BoundedQueue
+description: A distributed queue with a capacity, where a push waits for a free place, Redisson's RBoundedBlockingQueue.
+---
+
+A `BoundedQueue` is Redisson's `RBoundedBlockingQueue`: a queue in a Redis list with a capacity. A push waits while the queue is full, and a pop frees a place. Redisson 4.8 deprecates the object; it is here so that its users can move over.
+
+```rust
+use std::time::Duration;
+
+let jobs = client.bounded_queue::<String>("jobs");
+jobs.init_capacity(100).await?;
+jobs.push("job-1").await?;                                    // waits for a place
+let added = jobs.push("job-2").timeout(Duration::from_secs(1)).await?; // None: still full after 1 s
+let next = jobs.pop_wait().await?;                            // waits for a value
+```
+
+| Method | What it does |
+|---|---|
+| `init_capacity(n)` | sets the capacity once; `true` if it set it. Redisson's `trySetCapacity`. |
+| `remaining_capacity()` | the free places; 0 before `init_capacity`. |
+| `push(&v)` | adds at the back, waiting for a place; with `.timeout(d)` it resolves to `None` when none came free. Redisson's `put`, `offer(e, timeout)`. |
+| `try_push(&v)`, `try_extend(values)` | add only if there is room right now (all values or none). Redisson's `offer`, `addAll`. |
+| `pop()` | removes the front value. Redisson's `poll`. |
+| `pop_wait()` | waits for a value (`BLPOP`); with `.timeout(d)`. Redisson's `take`, `poll(timeout)`. |
+| `pop_back_push_front_wait(&deque)` | moves the back value to a `VecDeque`, waiting for one. Redisson's `pollLastAndOfferFirstTo`, `takeLastAndOfferFirstTo`. |
+| `pop_many(n)`, `drain()` | remove up to `n` or all values. Redisson's `drainTo`. |
+| `remove_value(&v)`, `remove_values(values)` | remove every equal value. Redisson's `remove`, `removeAll`. |
+| `front()`, `contains(&v)`, `to_vec()`, `iter()`, `len()`, `is_empty()` | read without changing anything. |
+| `clear()` | removes every value and frees their places; the capacity stays. |
+
+## How it works
+
+The free places are the permits of the semaphore `redissun_bqs:{name}`; its channel `redissun_sc:redissun_bqs:{name}` wakes waiting pushes when a place comes free. A push before `init_capacity` is an `Error::Redis` ("has not been set"). Pushes are sent once, never retried. The scripts are Redisson's.
+
+Keys: the list `name` and `redissun_bqs:{name}`; `Object::del`, `expire` and `rename` cover both. Not ported: `pollFromAny` and `move`, and `subscribeOnElements` (use `pop_wait` in a loop).

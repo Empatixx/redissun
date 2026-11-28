@@ -398,10 +398,13 @@ exec tail -f /dev/null
 const CLUSTER_SCRIPT: &str = r#"
 set -e
 nodes=""
-# redis-server started by hand skips the image's module config; load time series where the image has it (Redis 8).
+# redis-server started by hand skips the image's module config; load the modules the image has (Redis 8): time
+# series, Bloom and JSON. RediSearch is left out: in cluster mode it needs a coordinator of its own.
 modules=""
-ts=$(find / -name 'redistimeseries*.so' 2>/dev/null | head -n 1)
-if [ -n "$ts" ]; then modules="--loadmodule $ts"; fi
+for name in redistimeseries redisbloom rejson; do
+  m=$(find / -name "$name*.so" 2>/dev/null | head -n 1)
+  if [ -n "$m" ]; then modules="$modules --loadmodule $m"; fi
+done
 for i in 0 1 2 3 4 5; do
   p=$((BASE+i))
   redis-server --port $p --daemonize yes --save "" --appendonly no $modules \
