@@ -563,3 +563,201 @@ async fn queue_delivers_only_values_that_were_pushed_under_faults() {
     assert_eq!(phantom, 0, "a value nobody pushed was delivered");
     assert!(!pushed.is_empty(), "no push succeeded");
 }
+
+type ReliableQ = redissun::ReliableQueue<String, redissun::JsonCodec>;
+
+/// Takes everything still in `queue`, waiting out the visibility of messages a crashed consumer left behind.
+async fn drain_reliable(queue: &ReliableQ, delivered: &Mutex<std::vec::Vec<String>>) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        assert!(Instant::now() < deadline, "the queue did not drain");
+        match queue
+            .poll_many(100)
+            .visibility(Duration::from_secs(10))
+            .await
+        {
+            Ok(batch) if !batch.is_empty() => {
+                for d in batch {
+                    delivered.lock().unwrap().push(d.payload.clone());
+                    let _ = d.ack().await;
+                }
+                continue;
+            }
+            Ok(_) => {}
+            Err(_) => {
+                sleep(Duration::from_millis(100)).await;
+                continue;
+            }
+        }
+        let left = queue.len().await.unwrap_or(1)
+            + queue.unacked_len().await.unwrap_or(1)
+            + queue.delayed_len().await.unwrap_or(1);
+        if left == 0 {
+            return;
+        }
+        sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// Every add that succeeded is delivered at least once and nothing else is, while connections die, pause and
+/// consumers crash (a dropped `Delivery` comes back after its visibility).
+#[tokio::test]
+async fn reliable_queue_delivers_every_acknowledged_add_at_least_once_under_faults() {
+    let (_turn, clients) = clients().await;
+    let name = unique("chaos-rq");
+    let added = Arc::new(Mutex::new(HashSet::new()));
+    let attempted = Arc::new(Mutex::new(HashSet::new()));
+    let delivered = Arc::new(Mutex::new(std::vec::Vec::new()));
+    let crashes = Arc::new(AtomicUsize::new(0));
+    let deadline = Instant::now() + RUN_FOR;
+
+    run_workers(&clients, |client, worker| {
+        let name = name.clone();
+        let (added, attempted, delivered, crashes) = (
+            added.clone(),
+            attempted.clone(),
+            delivered.clone(),
+            crashes.clone(),
+        );
+        async move {
+            let queue: ReliableQ = client.reliable_queue(name);
+            let mut step = 0usize;
+            while Instant::now() < deadline {
+                step += 1;
+                if worker.is_multiple_of(2) {
+                    let value = format!("{worker}-{step}");
+                    attempted.lock().unwrap().insert(value.clone());
+                    if queue.add(&value).await.is_ok() {
+                        added.lock().unwrap().insert(value);
+                    }
+                    sleep(Duration::from_millis(5)).await;
+                } else if let Ok(Some(d)) = queue
+                    .poll()
+                    .visibility(Duration::from_secs(1))
+                    .timeout(Duration::from_millis(500))
+                    .await
+                {
+                    delivered.lock().unwrap().push(d.payload.clone());
+                    if (worker + step).is_multiple_of(7) {
+                        // A crashed consumer: the message stays unacknowledged and comes back after its visibility.
+                        crashes.fetch_add(1, Ordering::Relaxed);
+                        let _abandoned = d.into_message();
+                    } else {
+                        let _ = d.ack().await;
+                    }
+                }
+            }
+        }
+    })
+    .await;
+
+    let queue: ReliableQ = clients[0].reliable_queue(name);
+    drain_reliable(&queue, &delivered).await;
+    let delivered = delivered.lock().unwrap();
+    let added = added.lock().unwrap();
+    let attempted = attempted.lock().unwrap();
+    let seen: HashSet<&String> = delivered.iter().collect();
+    let lost: std::vec::Vec<&String> = added.iter().filter(|v| !seen.contains(v)).collect();
+    println!(
+        "reliable queue: added {}, delivered {}, redelivered {}, crashes {}",
+        added.len(),
+        delivered.len(),
+        delivered.len() - seen.len(),
+        crashes.load(Ordering::Relaxed)
+    );
+    assert!(
+        lost.is_empty(),
+        "acknowledged adds never delivered: {lost:?}"
+    );
+    let phantom = seen
+        .iter()
+        .filter(|v| !attempted.contains(v.as_str()))
+        .count();
+    assert_eq!(phantom, 0, "a message nobody added was delivered");
+    assert!(!added.is_empty(), "no add succeeded");
+}
+
+/// Every publish that succeeded reaches every subscription at least once while connections die and pause.
+#[tokio::test]
+async fn reliable_topic_reaches_every_subscription_under_faults() {
+    let (_turn, clients) = clients().await;
+    let name = unique("chaos-rt");
+    let topic: redissun::ReliablePubSubTopic<String, redissun::JsonCodec> =
+        clients[0].reliable_pubsub_topic(name.clone());
+    for sub in ["a", "b"] {
+        topic.create_subscription().name(sub).await.unwrap();
+    }
+    let published = Arc::new(Mutex::new(HashSet::new()));
+    let attempted = Arc::new(Mutex::new(HashSet::new()));
+    let delivered: Arc<[Mutex<std::vec::Vec<String>>; 2]> = Arc::new(Default::default());
+    let deadline = Instant::now() + RUN_FOR;
+
+    run_workers(&clients, |client, worker| {
+        let name = name.clone();
+        let (published, attempted, delivered) =
+            (published.clone(), attempted.clone(), delivered.clone());
+        async move {
+            let topic: redissun::ReliablePubSubTopic<String, redissun::JsonCodec> =
+                client.reliable_pubsub_topic(name);
+            let role = worker % 3;
+            let sub = loop {
+                match topic.subscription(if role == 1 { "a" } else { "b" }).await {
+                    Ok(Some(sub)) => break sub,
+                    _ => sleep(Duration::from_millis(50)).await,
+                }
+            };
+            let consumer = loop {
+                if let Ok(c) = sub.pull_consumer().await {
+                    break c;
+                }
+                sleep(Duration::from_millis(50)).await;
+            };
+            let mut step = 0usize;
+            while Instant::now() < deadline {
+                step += 1;
+                if role == 0 {
+                    let value = format!("{worker}-{step}");
+                    attempted.lock().unwrap().insert(value.clone());
+                    if topic.publish(&value).await.is_ok() {
+                        published.lock().unwrap().insert(value);
+                    }
+                    sleep(Duration::from_millis(5)).await;
+                } else if let Ok(Some(d)) = consumer
+                    .pull()
+                    .visibility(Duration::from_secs(1))
+                    .timeout(Duration::from_millis(500))
+                    .await
+                {
+                    delivered[role - 1].lock().unwrap().push(d.payload.clone());
+                    let _ = d.ack().await;
+                }
+            }
+        }
+    })
+    .await;
+
+    let published = published.lock().unwrap();
+    let attempted = attempted.lock().unwrap();
+    for (index, sub) in ["a", "b"].into_iter().enumerate() {
+        let queue = topic.subscription(sub).await.unwrap().unwrap();
+        drain_reliable(queue.queue(), &delivered[index]).await;
+        let delivered = delivered[index].lock().unwrap();
+        let seen: HashSet<&String> = delivered.iter().collect();
+        let lost: std::vec::Vec<&String> = published.iter().filter(|v| !seen.contains(v)).collect();
+        println!(
+            "reliable topic {sub}: published {}, delivered {}, redelivered {}",
+            published.len(),
+            delivered.len(),
+            delivered.len() - seen.len()
+        );
+        assert!(
+            lost.is_empty(),
+            "{sub}: acknowledged publishes never delivered: {lost:?}"
+        );
+        assert!(
+            seen.iter().all(|v| attempted.contains(v.as_str())),
+            "{sub}: a message nobody published was delivered"
+        );
+    }
+    assert!(!published.is_empty(), "no publish succeeded");
+}

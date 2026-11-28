@@ -4,6 +4,12 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      bench:
+        description: Also run benches/reliable.rs against the CI Redis
+        type: boolean
+        default: false
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -42,3 +48,7 @@ jobs:
       - run: cargo test --features tls-rustls --test batch batches_work_over_tls
       - run: cargo test --features moka --test local_cached_map moka
       - run: cargo test --features moka --test local_cached_map_cache moka
+      - if: github.event_name == 'workflow_dispatch' && inputs.bench
+        run: cargo bench --bench reliable
+        env:
+          REDISSUN_BENCH_URL: redis://127.0.0.1:6379
