@@ -1,0 +1,21 @@
+---
+title: NonReentrantLock
+description: A distributed lock that its holder cannot take twice, Redisson's RedissonNonReentrantLock.
+---
+
+A `NonReentrantLock` is Redisson's `getNonReentrantLock`: a [`Lock`](/docs/objects/lock) whose holder cannot take it a second time. Where a `Lock` counts a second hold, this one fails with `Error::LockReentry`, so a recursive call that would otherwise run inside the critical section twice is caught.
+
+```rust
+let lock = client.non_reentrant_lock("payment:7");
+let guard = lock.lock().await?;
+assert!(matches!(lock.try_lock().await, Err(redissun::Error::LockReentry(_))));
+guard.unlock().await?;
+```
+
+| Method | What it does |
+|---|---|
+| `lock()` | waits until the lock is taken; `.timeout(d)`, `.lease(d)` as on `Lock`. The holder calling it again gets `Error::LockReentry`. |
+| `try_lock()` | takes it if free, `None` if another owner holds it, `Error::LockReentry` if this owner does. |
+| `is_locked()`, `is_held_by_current()`, `force_unlock()` | as on `Lock`. |
+
+The owner is the client with the current tokio task, as for `Lock`: another task waits, the same task gets the error. The acquire script is Redisson's (`NON_REENTRANT_REACQUIRE`); the hash, channel, leases, watchdog and unlock are `Lock`'s, so it can be part of a `MultiLock`. Not ported: Redisson's `getNonReentrantFairLock`.
