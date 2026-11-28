@@ -1429,3 +1429,26 @@ async fn local_mode_replace_and_compare_and_set_keep_the_limits() {
     assert_eq!(a.get("r").await.unwrap(), None);
     assert_eq!(a.get("c").await.unwrap(), None);
 }
+
+// A `del` that is never awaited changes nothing; the local cache is cleared when it runs.
+#[tokio::test]
+async fn del_clears_the_local_cache_when_awaited_not_when_created() {
+    let _gate = shared().await;
+    let client = client().await;
+    let cache = lcmc(&client, &unique("lcmc")).await;
+    cache.insert("k", "v").await.unwrap();
+    assert_eq!(cache.get("k").await.unwrap().as_deref(), Some("v"));
+    assert_eq!(cache.local_len(), 1);
+    {
+        let _pending = cache.del();
+        assert_eq!(
+            cache.local_len(),
+            1,
+            "del cleared the cache before it was awaited"
+        );
+    }
+    assert_eq!(cache.get("k").await.unwrap().as_deref(), Some("v"));
+    assert!(cache.del().await.unwrap());
+    assert_eq!(cache.local_len(), 0);
+    assert_eq!(cache.get("k").await.unwrap(), None);
+}
