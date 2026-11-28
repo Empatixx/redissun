@@ -55,9 +55,17 @@ async fn redisson_same_thread_reacquire_throws() {
 #[tokio::test]
 async fn redisson_cross_instance_same_thread_reentry_throws() {
     let name = unique("nrl");
-    let (a, b) = (lock(&name).await, lock(&name).await);
+    // Two handles from one client, as Redisson's two `RLock`s from one `RedissonClient`: the same owner.
+    let client = client().await;
+    let (a, b) = (
+        client.non_reentrant_lock(name.clone()),
+        client.non_reentrant_lock(name),
+    );
     let g = a.lock().await.unwrap();
-    assert!(matches!(b.lock().await, Err(Error::LockReentry(_))));
+    let again = tokio::time::timeout(Duration::from_secs(5), b.lock())
+        .await
+        .expect("a reentry fails at once");
+    assert!(matches!(again, Err(Error::LockReentry(_))));
     assert!(matches!(b.try_lock().await, Err(Error::LockReentry(_))));
     assert!(b.is_held_by_current().await.unwrap());
     g.unlock().await.unwrap();
