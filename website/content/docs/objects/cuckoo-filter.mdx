@@ -1,0 +1,27 @@
+---
+title: CuckooFilter
+description: The Cuckoo filter of Redis 8 (CF.*), which can delete items, Redisson's RCuckooFilter. Experimental.
+---
+
+**Experimental.** A `CuckooFilter` is Redisson's `RCuckooFilter`: a filter of Redis 8 (or RedisBloom) that answers "maybe present" or "certainly absent" like a Bloom filter, and can also delete an item and count how often it was added.
+
+```rust
+let sessions = client.cuckoo_filter::<String>("active-sessions");
+sessions.init(100_000).await?;
+sessions.insert("s-1").await?;
+assert!(sessions.contains("s-1").await?);
+sessions.remove("s-1").await?;
+```
+
+| Method | What it does |
+|---|---|
+| `init(capacity)` with `.bucket_size`, `.max_iterations`, `.expansion` | `CF.RESERVE`; Redisson's `init`. |
+| `insert(&v)` | `CF.ADD`: adds even when present (the filter keeps duplicates). Redisson's `add`. |
+| `try_insert(&v)` | `CF.ADDNX`: adds only when absent. Redisson's `addIfAbsent`. |
+| `insert_many(items)` with `.capacity`, `.no_create()`, `.if_absent()` | `CF.INSERT` / `CF.INSERTNX`: whether each item was added. Redisson's `add(args)`, `addIfAbsent(args)`. |
+| `contains(&v)`, `contains_many(items)` | `CF.EXISTS`, `CF.MEXISTS`. |
+| `remove(&v)` | `CF.DEL`: deletes one occurrence. |
+| `count(&v)` | `CF.COUNT`: how often it may have been added. |
+| `info()` | `CF.INFO`: size, buckets, sub-filters, inserted and deleted items, bucket size, expansion, max iterations. |
+
+Items go through the client's codec, as in Redisson. `insert`, `insert_many` and `remove` are not safe to repeat, so they are sent once and never retried. On a server without the commands every call is `Error::Unsupported`.

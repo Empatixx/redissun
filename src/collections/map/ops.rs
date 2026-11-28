@@ -40,7 +40,11 @@ pub(crate) struct KeyLock {
 impl KeyLock {
     /// Takes the lock of the encoded key `k` of the map `key`.
     pub(crate) async fn acquire(key: &Key, k: &[u8]) -> Result<Self> {
-        let name = map_key_name(key.name(), k, "lock");
+        Self::acquire_named(key, map_key_name(key.name(), k, "lock")).await
+    }
+
+    /// Takes the lock `name` on `key`'s client, such as Redisson's `redisson_sortedset_lock:{name}` of a priority queue.
+    pub(crate) async fn acquire_named(key: &Key, name: String) -> Result<Self> {
         let turn = local_turn(key.core.client_id(), &name).await;
         let guard = Lock::new(Key::new(key.core.clone(), name)).lock().await?;
         Ok(Self { turn, guard })

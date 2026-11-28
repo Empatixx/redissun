@@ -47,6 +47,7 @@ mod reply;
 mod script;
 mod search_engine;
 mod shield;
+mod sketch;
 mod values;
 mod wait;
 
@@ -144,6 +145,17 @@ pub mod search {
         Bound, Document, GeoUnit, QueryOptions, SearchResult, SortOrder,
     };
     pub use crate::search_engine::{AggregateProfile, IndexInfo, SearchProfile, SpellcheckOptions};
+/// The builders and types of [`JsonBucket`].
+pub mod json_bucket {
+    pub use crate::values::json_bucket::{Fpha, JsonType, SetJson, SetPath};
+/// The builders and reports of [`BloomFilterNative`], [`CuckooFilter`], [`TopK`] and [`CountMin`].
+pub mod probabilistic {
+    pub use crate::sketch::bloom_filter_native::{
+        BloomFilterInfo, BloomFilterInfoField, Init, Insert,
+    };
+    pub use crate::sketch::count_min::CountMinInfo;
+    pub use crate::sketch::cuckoo_filter::{CuckooFilterInfo, InitCuckoo, InsertMany};
+    pub use crate::sketch::top_k::{InitTopK, TopKInfo};
 }
 
 /// The builders [`VecDeque`] methods return.
@@ -189,6 +201,7 @@ pub use client::retry::DelayStrategy;
 pub use client::tls::TlsVerification;
 pub use client::Client;
 pub use codec::{BytesCodec, Codec, JsonCodec, StringCodec};
+pub use collections::bounded_queue::BoundedQueue;
 pub use collections::hash_map::{HashMap, HashMapBuilder};
 pub use collections::hash_map_cache::{
     EntryEvent, EntryEventKind, EntryEvents, EvictionMode, HashMapCache, HashMapCacheBuilder,
@@ -211,6 +224,8 @@ pub use collections::multimap::{
     ListMultimap, ListMultimapCache, ListMultimapCacheNative, SetMultimap, SetMultimapCache,
     SetMultimapCacheNative,
 };
+pub use collections::priority_queue::{PriorityOrder, PriorityQueue};
+pub use collections::ring_buffer::RingBuffer;
 pub use collections::sorted_set::{Aggregate, SortedSet};
 pub use collections::time_series::{
     TimeSeries, TimeSeriesEntry, TimeSeriesEvent, TimeSeriesEventKind, Timestamp,
@@ -231,6 +246,7 @@ pub use locks::fair_lock::FairLock;
 pub use locks::fenced_lock::FencedLock;
 pub use locks::multi_lock::{LockTarget, MultiLock, MultiLockGuard, MultiLockRequest};
 pub use locks::rw_lock::RwLock;
+pub use locks::{BackOff, NonReentrantLock, SpinLock};
 pub use locks::{Lock, LockGuard, LockRequest};
 pub use messaging::delayed_queue::DelayedQueue;
 pub use messaging::reliable::queue::ReliableQueue;
@@ -247,6 +263,10 @@ pub use object::Object;
 pub use pending::{Pending, PendingTimeout};
 pub use script::{Decoded, Function, LuaScript, Script, ScriptCall, ScriptMode, ScriptOutput};
 pub use search_engine::Search;
+pub use sketch::bloom_filter_native::BloomFilterNative;
+pub use sketch::count_min::CountMin;
+pub use sketch::cuckoo_filter::CuckooFilter;
+pub use sketch::top_k::TopK;
 pub use values::atomic_f64::AtomicF64;
 pub use values::atomic_i64::{AtomicI64, Comparison};
 pub use values::bit_set::BitSet;
@@ -256,3 +276,4 @@ pub use values::buckets::Buckets;
 pub use values::geo::{Geo, GeoMatch, GeoOrder, GeoPoint, GeoSearch, GeoUnit};
 pub use values::hyper_log_log::HyperLogLog;
 pub use values::id_generator::IdGenerator;
+pub use values::json_bucket::{JsonBucket, JsonBuckets};
