@@ -82,6 +82,11 @@ fn bound(b: Bound, low: bool) -> String {
     format!("{}{value}", if exclusive { "(" } else { "" })
 }
 
+/// `SUMMARIZE`: fields, fragments, fragment length and separator.
+type Summarize = (Vec<String>, Option<u64>, Option<u64>, Option<String>);
+/// `HIGHLIGHT`: fields and the open and close tags.
+type Highlight = (Vec<String>, Option<(String, String)>);
+
 /// The options of `FT.SEARCH`, Redisson's `QueryOptions`.
 #[derive(Clone, Debug, Default)]
 pub struct QueryOptions {
@@ -95,8 +100,8 @@ pub struct QueryOptions {
     in_keys: Vec<String>,
     in_fields: Vec<String>,
     returns: Vec<(String, Option<String>)>,
-    summarize: Option<(Vec<String>, Option<u64>, Option<u64>, Option<String>)>,
-    highlight: Option<(Vec<String>, Option<(String, String)>)>,
+    summarize: Option<Summarize>,
+    highlight: Option<Highlight>,
     slop: Option<u64>,
     timeout: Option<Duration>,
     in_order: bool,

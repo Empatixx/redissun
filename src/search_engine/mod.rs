@@ -429,11 +429,11 @@ impl Search {
             options.clone().with_cursor(None, None)
         };
         enum State {
-            Start(AggregationOptions),
+            Start(Box<AggregationOptions>),
             Cursor(u64),
             Done,
         }
-        stream::try_unfold(State::Start(options), move |state| async move {
+        stream::try_unfold(State::Start(Box::new(options)), move |state| async move {
             let page = match state {
                 State::Done => return Ok::<_, Error>(None),
                 State::Start(options) => self.aggregate(index, query, &options).await?,
