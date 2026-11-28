@@ -823,3 +823,18 @@ Not available: `subscriptionMode` (redissun subscribes on masters only), load ba
 - `Vec::remove(i)` past the end is `Error::OutOfRange`, also for index 0. Redisson returns `null` for index 0.
 - Values use a serde codec rather than Redisson's Java codecs, so data written with Redisson's default codec is not readable by redissun and the other way round. With `StringCodec` on both sides, plain text values are shared.
 - When a semaphore or latch changes, redissun wakes every waiter and each one tries again. Redisson wakes only as many as there are permits.
+
+## JsonBucket
+
+| Redisson | redissun |
+|---|---|
+| `getJsonBucket(name, codec)` | `client.json_bucket::<V>(name)`; always JSON through serde |
+| `get()`, `get(codec, paths…)` | `get()`, `get_path::<T>(path)`, `get_paths::<T>(&paths)` |
+| `set(v)`, `set(v, ttl)`, `setAndKeepTTL(v)`, `setIfAbsent(v[, ttl])`, `setIfExists(v[, ttl])` | `set(&v)`, `.ttl(d)`, `.keep_ttl()`, `try_set(&v)…`, `update(&v)…` |
+| `set(path, v[, fpha])`, `setIfAbsent(path, v)`, `trySet(path, v)`, `setIfExists(path, v)` | `set_path(path, &v)` with `.fpha(..)`, `.if_absent()`, `.if_exists()` |
+| `compareAndSet(path, expect, update)`, `getAndSet(codec, path, v)`, `merge`, `delete(path)`, `clear[(path)]` | `compare_and_set_path`, `get_and_set_path`, `merge`, `remove_path`, `clear`/`clear_path` |
+| `getAndDelete`, `getAndExpire`, `getAndClearExpire` | `take()`, `get_and_expire[_at]`, `get_and_persist()` |
+| `stringSize`, `stringAppend`, `arrayAppend`, `arrayInsert`, `arrayIndex`, `arraySize`, `arrayTrim` (+ `…Multi`) | `string_len`, `string_append`, `array_append`, `array_insert`, `array_index`, `array_len`, `array_trim` (+ `…_all`) |
+| `arrayPollLast`, `arrayPollFirst`, `arrayPop` (+ `…Multi`) | `array_pop`, `array_pop_front`, `array_pop_at` (+ `…_all`) |
+| `incrementAndGet`, `countKeys`, `getKeys`, `toggle`, `getType` (+ `…Multi`) | `incr_by`, `object_len[_path]`, `object_keys[_path]`, `toggle`, `json_type[_path]` (+ `…_all`) |
+| `getJsonBuckets(codec)`: `get(keys…)`, `get(codec, path, keys…)`, `set(map)`, `set(codec, path, map)` | `client.json_buckets::<V>()`: `get(&keys)`, `get_path(path, &keys)`, `set(&entries)`, `set_path(path, &entries)` |

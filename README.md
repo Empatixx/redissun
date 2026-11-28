@@ -63,6 +63,7 @@ async fn main() -> redissun::Result<()> {
 |---|---|---|
 | [`Bucket`](https://empatixx.github.io/redissun/docs/objects/bucket) | string | stable |
 | [`Buckets`](https://empatixx.github.io/redissun/docs/objects/buckets) | strings | stable |
+| [`JsonBucket`](https://empatixx.github.io/redissun/docs/objects/json-bucket) | Redis 8 `JSON.*` | experimental |
 | [`HashMap`](https://empatixx.github.io/redissun/docs/objects/hash-map) | hash | stable |
 | [`Vec`](https://empatixx.github.io/redissun/docs/objects/vec) | list | stable |
 | [`VecDeque`](https://empatixx.github.io/redissun/docs/objects/vec-deque) | list | stable |
