@@ -45,6 +45,7 @@ mod pending;
 mod pubsub;
 mod reply;
 mod script;
+mod search_engine;
 mod shield;
 mod sketch;
 mod values;
@@ -128,6 +129,29 @@ pub mod time_series {
         Set, SetIfGreater, SetIfLess, SetSum, TimeSeriesBucket, TimeSeriesEvents, TimeSeriesInfo,
         TryInsert,
     };
+}
+
+/// The builders and types of [`VectorSet`].
+pub mod vector_set {
+    pub use crate::values::vector_set::{
+        AddVector, Quantization, RawVector, Similar, SimilarEntry, Vector, VectorInfo,
+    };
+}
+
+/// The index definitions, query and aggregation options and results of [`Search`].
+pub mod search {
+    pub use crate::search_engine::aggregate::{
+        AggregationOptions, AggregationResult, GroupBy, Reducer,
+    };
+    pub use crate::search_engine::hybrid::{Combine, HybridQuery, HybridResult, VectorSearch};
+    pub use crate::search_engine::index::{
+        DistanceMetric, Field, FieldKind, IndexOptions, IndexType, PhoneticMatcher, SortMode,
+        VectorAlgorithm, VectorType,
+    };
+    pub use crate::search_engine::query::{
+        Bound, Document, GeoUnit, QueryOptions, SearchResult, SortOrder,
+    };
+    pub use crate::search_engine::{AggregateProfile, IndexInfo, SearchProfile, SpellcheckOptions};
 }
 
 /// The builders and types of [`JsonBucket`].
@@ -249,6 +273,7 @@ pub use nodes::{InfoSection, Nodes, RedisNode, SentinelNode, SetSlot};
 pub use object::Object;
 pub use pending::{Pending, PendingTimeout};
 pub use script::{Decoded, Function, LuaScript, Script, ScriptCall, ScriptMode, ScriptOutput};
+pub use search_engine::Search;
 pub use sketch::bloom_filter_native::BloomFilterNative;
 pub use sketch::count_min::CountMin;
 pub use sketch::cuckoo_filter::CuckooFilter;
@@ -263,3 +288,4 @@ pub use values::geo::{Geo, GeoMatch, GeoOrder, GeoPoint, GeoSearch, GeoUnit};
 pub use values::hyper_log_log::HyperLogLog;
 pub use values::id_generator::IdGenerator;
 pub use values::json_bucket::{JsonBucket, JsonBuckets};
+pub use values::vector_set::VectorSet;

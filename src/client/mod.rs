@@ -189,6 +189,18 @@ impl<C: Codec> Client<C> {
         crate::collections::vec::Vec::new(Key::new(self.core.clone(), name), self.codec.clone())
     }
 
+    /// Returns the [`VectorSet`](crate::VectorSet) stored under `name`, Redisson's `getVectorSet`. Needs Redis 8.
+    #[doc(alias = "getVectorSet")]
+    pub fn vector_set(&self, name: impl Into<Arc<str>>) -> crate::VectorSet {
+        crate::VectorSet::new(Key::new(self.core.clone(), name))
+    }
+
+    /// The query engine of Redis 8 or RediSearch (`FT.*`), Redisson's `getSearch`.
+    #[doc(alias = "getSearch")]
+    pub fn search(&self) -> crate::Search {
+        crate::Search::new(self.core.clone())
+    }
+
     /// Returns the [`JsonBucket`](crate::JsonBucket) stored under `name`, Redisson's `getJsonBucket`. The document is
     /// always JSON, whatever this client's codec. Needs Redis 8 or the RedisJSON module.
     #[doc(alias = "getJsonBucket")]

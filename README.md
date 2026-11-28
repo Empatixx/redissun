@@ -81,6 +81,7 @@ async fn main() -> redissun::Result<()> {
 | [`FencedLock`](https://empatixx.github.io/redissun/docs/objects/fenced-lock) | hash, string and pub/sub | stable |
 | [`MultiLock`](https://empatixx.github.io/redissun/docs/objects/multi-lock) | the locks it holds | stable |
 | [`SortedSet`](https://empatixx.github.io/redissun/docs/objects/sorted-set) | sorted set | stable |
+| [`VectorSet`](https://empatixx.github.io/redissun/docs/objects/vector-set) | Redis 8 vector set | experimental |
 | [`TimeSeries`](https://empatixx.github.io/redissun/docs/objects/time-series) | values by timestamp with labels, TTL and retention | experimental |
 | [`TimeSeriesNative`, `TimeSeriesNatives`](https://empatixx.github.io/redissun/docs/objects/time-series-native) | Redis 8 time series (`TS.*`) | experimental |
 | [`DelayedQueue`](https://empatixx.github.io/redissun/docs/objects/delayed-queue) | list, sorted set and pub/sub | stable |
@@ -117,6 +118,7 @@ async fn main() -> redissun::Result<()> {
 | [`CountDownLatch`](https://empatixx.github.io/redissun/docs/objects/count-down-latch) | string and pub/sub | stable |
 | [`RateLimiter`](https://empatixx.github.io/redissun/docs/objects/rate-limiter) | hash, string and sorted set | stable |
 | [`Gcra`](https://empatixx.github.io/redissun/docs/objects/gcra) | hash and a timestamp key | experimental |
+| [`Search`](https://empatixx.github.io/redissun/docs/objects/search) | Redis 8 `FT.*` | experimental |
 | [`Keys`](https://empatixx.github.io/redissun/docs/objects/keys) | any key, on every master | stable |
 | [`Nodes`](https://empatixx.github.io/redissun/docs/guides/nodes) | the servers of the client | stable |
 | [`Batch`](https://empatixx.github.io/redissun/docs/objects/batch) | the commands it holds | experimental |

@@ -906,3 +906,28 @@ Not available: `subscriptionMode` (redissun subscribes on masters only), load ba
 | `arrayPollLast`, `arrayPollFirst`, `arrayPop` (+ `…Multi`) | `array_pop`, `array_pop_front`, `array_pop_at` (+ `…_all`) |
 | `incrementAndGet`, `countKeys`, `getKeys`, `toggle`, `getType` (+ `…Multi`) | `incr_by`, `object_len[_path]`, `object_keys[_path]`, `toggle`, `json_type[_path]` (+ `…_all`) |
 | `getJsonBuckets(codec)`: `get(keys…)`, `get(codec, path, keys…)`, `set(map)`, `set(codec, path, map)` | `client.json_buckets::<V>()`: `get(&keys)`, `get_path(path, &keys)`, `set(&entries)`, `set_path(path, &entries)` |
+
+## Search
+
+| Redisson | redissun |
+|---|---|
+| `getSearch([codec])` | `client.search()`; values come back as bytes |
+| `createIndex(name, IndexOptions, FieldIndex…)`, `alter` | `create_index(name, &IndexOptions, &[Field])`, `alter(name, skip, &[Field])` |
+| `FieldIndex.text/tag/numeric/geo/geoShape(..)`, `flatVector`, `hnswVector`, `svsVamanaVector` | `Field::text/tag/numeric/geo/geo_shape(..)`, `Field::vector(name, VectorAlgorithm::Flat/Hnsw/SvsVamana {..}, type, dim, metric)` |
+| `search(index, query, QueryOptions)` | `search(index, query, &QueryOptions)` → `SearchResult { total, documents }` |
+| `aggregate(index, query, AggregationOptions)`, iterable `aggregate(.., IterableAggregationOptions)` | `aggregate(..)`, `aggregate_stream(..)` |
+| `readCursor`, `delCursor`, `profileSearch`, `profileAggregate`, `hybridSearch` | `read_cursor`, `del_cursor`, `profile_search`, `profile_aggregate`, `hybrid_search(index, &HybridQuery)` |
+| `addAlias`, `delAlias`, `updateAlias`, `getAliases`, `getConfig`, `setConfig` | `add_alias`, `del_alias`, `update_alias`, `aliases`, `config`, `set_config` |
+| `addDict`, `delDict`, `dumpDict`, `spellcheck`, `dumpSynonyms`, `updateSynonyms` | `dict_add`, `dict_del`, `dict_dump`, `spellcheck`, `synonyms`, `update_synonyms` |
+| `dropIndex`, `dropIndexAndDocuments`, `info`, `hasIndex`, `getIndexes` | `drop_index`, `drop_index_and_documents`, `info`, `has_index`, `indexes` |
+
+## VectorSet
+
+| Redisson | redissun |
+|---|---|
+| `getVectorSet(name)` | `client.vector_set(name)` |
+| `add(VectorAddArgs.element(e).vector(..).reduce(..).quantization(..).explorationFactor(..).attributes(..))` | `add(e, &vector).reduce(..).quantization(..).effort(..).attributes(&t)` |
+| `getSimilar`, `getSimilarEntries`, `getSimilarEntriesWithAttributes` (`VectorSimilarArgs`) | `similar`, `similar_with_scores`, `similar_with_attributes` (`Similar::element(..)` / `Similar::vector(..)` with `count`, `epsilon`, `effort`, `filter`, `filter_effort`, `linear_scan`, `main_thread`) |
+| `getVector`, `getRawVector`, `getAttributes`, `setAttributes` | `vector`, `raw_vector`, `attributes::<T>`, `set_attributes` |
+| `size`, `dimensions`, `getInfo`, `getNeighbors`, `getNeighborEntries` | `len`, `dimensions`, `info`, `neighbors`, `neighbors_with_scores` (one list per level) |
+| `random()`, `random(count)`, `remove`, `contains`, `range(start, end[, count])`, `iterator` | `random`, `random_many`, `remove`, `contains`, `range(Bound, Bound, count)`, `iter` |
