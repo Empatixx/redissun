@@ -435,7 +435,7 @@ impl Search {
         }
         stream::try_unfold(State::Start(options), move |state| async move {
             let page = match state {
-                State::Done => return Ok(None),
+                State::Done => return Ok::<_, Error>(None),
                 State::Start(options) => self.aggregate(index, query, &options).await?,
                 State::Cursor(cursor) => self.read_cursor(index, cursor, None).await?,
             };
