@@ -66,6 +66,9 @@ async fn main() -> redissun::Result<()> {
 | [`HashMap`](https://empatixx.github.io/redissun/docs/objects/hash-map) | hash | stable |
 | [`Vec`](https://empatixx.github.io/redissun/docs/objects/vec) | list | stable |
 | [`VecDeque`](https://empatixx.github.io/redissun/docs/objects/vec-deque) | list | stable |
+| [`PriorityQueue`](https://empatixx.github.io/redissun/docs/objects/priority-queue) | list | experimental |
+| [`BoundedQueue`](https://empatixx.github.io/redissun/docs/objects/bounded-queue) | list | experimental |
+| [`RingBuffer`](https://empatixx.github.io/redissun/docs/objects/ring-buffer) | list | experimental |
 | [`HashSet`](https://empatixx.github.io/redissun/docs/objects/hash-set) | set | stable |
 | [`LocalCachedMap`](https://empatixx.github.io/redissun/docs/objects/local-cached-map) | hash and pub/sub | stable |
 | [`LocalCachedMapCache`](https://empatixx.github.io/redissun/docs/objects/local-cached-map-cache) | `HashMapCache`'s layout, a local cache and pub/sub | experimental |
