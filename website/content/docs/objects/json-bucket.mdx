@@ -1,0 +1,54 @@
+---
+title: JsonBucket
+description: A JSON document of Redis 8 (JSON.*) edited in place by path, Redisson's RJsonBucket and RJsonBuckets. Experimental.
+---
+
+**Experimental.** A `JsonBucket` is Redisson's `RJsonBucket`: a JSON document that Redis 8 (or the RedisJSON module) stores and edits in place with the `JSON.*` commands. Unlike a [`Bucket`](/docs/objects/bucket), which rewrites the whole value, you can change one field, append to an array inside it or increment a number without reading the document first.
+
+```rust
+#[derive(serde::Serialize, serde::Deserialize)]
+struct User { name: String, visits: u64, tags: Vec<String> }
+
+let user = client.json_bucket::<User>("user:1");
+user.set(&User { name: "Ann".into(), visits: 0, tags: vec![] }).await?;
+user.incr_by("visits", 1u64).await?;
+user.array_append("tags", ["admin"]).await?;
+let name: Option<String> = user.get_path("name").await?;
+```
+
+The document is always JSON (`serde_json`), whatever the client's codec. Paths are RedisJSON's: a legacy path (`name`, `type.values`) addresses one value; a JSONPath (`$.type.values`, `$..price`) can match several. Methods ending in `_all` return one result per match, as Redisson's `…Multi` methods.
+
+## The whole document
+
+| Method | What it does |
+|---|---|
+| `get()` | the document, `None` when it is missing |
+| `set(&v)` with `.ttl(d)`, `.keep_ttl()` | replaces it; Redisson's `set`, `setAndKeepTTL` |
+| `try_set(&v)`, `update(&v)` with `.ttl(d)` | only when missing (`NX`) / present (`XX`); Redisson's `setIfAbsent`/`trySet`, `setIfExists` |
+| `compare_and_set(expect, update)` | replaces it when it equals `expect` (`None` = missing; `update = None` deletes) |
+| `get_and_set(&v, ttl)`, `take()` | returns the old document while replacing or deleting it |
+| `get_and_expire(d)`, `get_and_expire_at(t)`, `get_and_persist()` | returns it while changing its time to live |
+| `clear()`, `json_type()`, `object_len()`, `object_keys()` | `JSON.CLEAR`, `JSON.TYPE`, `JSON.OBJLEN`, `JSON.OBJKEYS` at the root |
+
+## By path
+
+| Method | What it does |
+|---|---|
+| `get_path::<T>(path)`, `get_paths::<T>(&paths)` | `JSON.GET`; a JSONPath gives the array of matches |
+| `set_path(path, &v)` with `.if_absent()`, `.if_exists()`, `.fpha(Fpha::Fp32)` | `JSON.SET`; resolves to whether it wrote |
+| `compare_and_set_path(path, expect, update)`, `get_and_set_path(path, &v)` | Redisson's scripts |
+| `merge(path, &v)`, `remove_path(path)`, `clear_path(path)` | `JSON.MERGE`, `JSON.DEL`, `JSON.CLEAR` |
+| `string_len[_all]`, `string_append[_all]` | `JSON.STRLEN`, `JSON.STRAPPEND` |
+| `array_append[_all]`, `array_insert[_all]`, `array_index[_all]`, `array_len[_all]`, `array_trim[_all]` | `JSON.ARRAPPEND`, `ARRINSERT`, `ARRINDEX`, `ARRLEN`, `ARRTRIM` |
+| `array_pop[_all]`, `array_pop_front[_all]`, `array_pop_at[_all]` | `JSON.ARRPOP` at the end, at 0, at an index; Redisson's `arrayPollLast`, `arrayPollFirst`, `arrayPop` |
+| `incr_by[_all](path, delta)` | `JSON.NUMINCRBY`; Redisson's `incrementAndGet` |
+| `object_len_path`, `object_len_all`, `object_keys_path`, `object_keys_all` | `JSON.OBJLEN`, `JSON.OBJKEYS` |
+| `toggle[_all](path)`, `json_type_path(path)` | `JSON.TOGGLE`, `JSON.TYPE` |
+
+Writes that are not safe to repeat (`ARRAPPEND`, `ARRINSERT`, `ARRPOP`, `STRAPPEND`, `NUMINCRBY`, `TOGGLE`) are sent once and never retried. On a server without the commands every call is `Error::Unsupported`.
+
+## Many documents
+
+`client.json_buckets::<V>()` is Redisson's `RJsonBuckets`: `get(&keys)` and `get_path(path, &keys)` (`JSON.MGET`) return one `Option` per key in key order; `set(&entries)` and `set_path(path, &entries)` (`JSON.MSET`) write many documents. Both send one command per hash slot.
+
+Not ported: Redisson's `compareAndSet(CompareAndSetArgs)` and `compareAndDelete(CompareAndDeleteArgs)` for JSON (its scripts call `GET`/`SET`, which fail on a JSON key), and `findCommon`, `findCommonLength`, `getDigest`, which Redisson does not support for JSON either.
