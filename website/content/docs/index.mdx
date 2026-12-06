@@ -7,41 +7,64 @@ redissun gives you objects that live in Redis. You use them like normal Rust obj
 
 ## What you get
 
-| Object | Stored in Redis as | Redisson name |
-|---|---|---|
-| `Bucket` | string | `RBucket` |
-| `Buckets` | strings | `RBuckets` |
-| `HashMap` | hash | `RMap` |
-| `Vec` | list | `RList` |
-| `VecDeque` | list | `RDeque` |
-| `HashSet` | set | `RSet` |
-| `LocalCachedMap` | hash and pub/sub | `RLocalCachedMap` |
-| `Lock` | hash and pub/sub | `RLock` |
-| `RwLock` | hash, set, strings and pub/sub | `RReadWriteLock` |
-| `FairLock` | hash, list, sorted set and pub/sub | `RFairLock` |
-| `SortedSet` | sorted set | `RScoredSortedSet`, `RPriorityQueue` |
-| `FencedLock` | hash, string and pub/sub | `RFencedLock` |
-| `MultiLock` | the locks it holds | `RedissonMultiLock` |
-| `DelayedQueue` | list, sorted set and pub/sub | `RDelayedQueue` |
-| `BitSet` | string | `RBitSet` |
-| `HyperLogLog` | HyperLogLog | `RHyperLogLog` |
-| `BloomFilter` | string and hash | `RBloomFilter` |
-| `HashMapCache` | hash and sorted set | `RMapCache` |
-| `HashSetCache` | sorted set | `RSetCache` |
-| `Topic` | pub/sub | `RTopic` |
-| `PatternTopic` | pub/sub | `RPatternTopic` |
-| `ReliableTopic` | stream and sorted set | `RReliableTopic` |
-| `ShardedTopic` | shard pub/sub | `RShardedTopic` |
-| `Stream` | stream | `RStream` |
-| `Geo` | sorted set | `RGeo` |
-| `AtomicI64` | string | `RAtomicLong` |
-| `AtomicF64` | string | `RAtomicDouble` |
-| `Adder` | local memory, pub/sub | `RLongAdder`, `RDoubleAdder` |
-| `IdGenerator` | strings | `RIdGenerator` |
-| `Semaphore` | string and pub/sub | `RSemaphore` |
-| `PermitExpirableSemaphore` | string, sorted set and pub/sub | `RPermitExpirableSemaphore` |
-| `CountDownLatch` | string and pub/sub | `RCountDownLatch` |
-| `RateLimiter` | hash, string and sorted set | `RRateLimiter` |
+Each object links to its page. **Stable** objects behave like their Redisson counterpart in every ported test. **Experimental** objects still differ from Redisson in a known way, and their API may still change.
+
+| Object | Stored in Redis as | Redisson name | Status |
+|---|---|---|---|
+| [`Bucket`](/docs/objects/bucket) | string | `RBucket` | stable |
+| [`Buckets`](/docs/objects/buckets) | strings | `RBuckets` | stable |
+| [`JsonBucket`](/docs/objects/json-bucket) | JSON document | `RJsonBucket`, `RJsonBuckets` | experimental |
+| [`HashMap`](/docs/objects/hash-map) | hash | `RMap` | stable |
+| [`LocalCachedMap`](/docs/objects/local-cached-map) | hash and pub/sub | `RLocalCachedMap` | stable |
+| [`LocalCachedMapCache`](/docs/objects/local-cached-map-cache) | hash, sorted sets and pub/sub | `RLocalCachedMapCache` | experimental |
+| [`HashMapCache`](/docs/objects/hash-map-cache) | hash and sorted sets | `RMapCache` | stable |
+| [`MapCacheNative`](/docs/objects/map-cache-native) | hash with field expiration | `RMapCacheNative` | experimental |
+| [`ListMultimap`](/docs/objects/list-multimap) | hash and lists | `RListMultimap`, `RListMultimapCache` | experimental |
+| [`SetMultimap`](/docs/objects/set-multimap) | hash and sets | `RSetMultimap`, `RSetMultimapCache` | experimental |
+| [`Vec`](/docs/objects/vec) | list | `RList` | stable |
+| [`VecDeque`](/docs/objects/vec-deque) | list | `RDeque` | stable |
+| [`PriorityQueue`](/docs/objects/priority-queue) | list and string | `RPriorityQueue` | experimental |
+| [`BoundedQueue`](/docs/objects/bounded-queue) | list and string | `RBoundedBlockingQueue` | experimental |
+| [`RingBuffer`](/docs/objects/ring-buffer) | list and string | `RRingBuffer` | experimental |
+| [`DelayedQueue`](/docs/objects/delayed-queue) | list, sorted set and pub/sub | `RDelayedQueue` | stable |
+| [`ReliableQueue`](/docs/objects/reliable-queue) | sorted sets and hashes | `RReliableQueue` (PRO) | experimental |
+| [`HashSet`](/docs/objects/hash-set) | set | `RSet` | stable |
+| [`HashSetCache`](/docs/objects/hash-set-cache) | sorted set | `RSetCache` | stable |
+| [`SortedSet`](/docs/objects/sorted-set) | sorted set | `RScoredSortedSet` | stable |
+| [`VectorSet`](/docs/objects/vector-set) | vector set | `RVectorSet` | experimental |
+| [`Geo`](/docs/objects/geo) | sorted set | `RGeo` | stable |
+| [`TimeSeries`](/docs/objects/time-series) | hash and sorted sets | `RTimeSeries` | experimental |
+| [`TimeSeriesNative`](/docs/objects/time-series-native) | time series | `RTimeSeriesNative` | experimental |
+| [`BitSet`](/docs/objects/bit-set) | string | `RBitSet` | stable |
+| [`HyperLogLog`](/docs/objects/hyper-log-log) | HyperLogLog | `RHyperLogLog` | stable |
+| [`BloomFilter`](/docs/objects/bloom-filter) | string and hash | `RBloomFilter` | stable |
+| [`BloomFilterNative`](/docs/objects/bloom-filter-native) | Bloom filter | `RBloomFilterNative` | experimental |
+| [`CuckooFilter`](/docs/objects/cuckoo-filter) | Cuckoo filter | `RCuckooFilter` | experimental |
+| [`TopK`](/docs/objects/top-k) | Top-K | `RTopK` | experimental |
+| [`CountMin`](/docs/objects/count-min) | Count-Min sketch | `RCountMin` | experimental |
+| [`Search`](/docs/objects/search) | index over hashes or JSON | `RSearch` | experimental |
+| [`Topic`](/docs/objects/topic) | pub/sub | `RTopic` | stable |
+| [`PatternTopic`](/docs/objects/topic) | pub/sub | `RPatternTopic` | stable |
+| [`ReliableTopic`](/docs/objects/reliable-topic) | stream and sorted set | `RReliableTopic` | stable |
+| [`ReliablePubSubTopic`](/docs/objects/reliable-pubsub-topic) | sorted sets and hashes | `RReliablePubSubTopic` (PRO) | experimental |
+| [`ShardedTopic`](/docs/objects/sharded-topic) | shard pub/sub | `RShardedTopic` | stable |
+| [`Stream`](/docs/objects/stream) | stream | `RStream` | stable |
+| [`AtomicI64`](/docs/objects/atomic-i64) | string | `RAtomicLong` | stable |
+| [`AtomicF64`](/docs/objects/atomic-f64) | string | `RAtomicDouble` | experimental |
+| [`Adder`](/docs/objects/adder) | local memory, pub/sub | `RLongAdder`, `RDoubleAdder` | experimental |
+| [`IdGenerator`](/docs/objects/id-generator) | strings | `RIdGenerator` | experimental |
+| [`Lock`](/docs/objects/lock) | hash and pub/sub | `RLock` | stable |
+| [`SpinLock`](/docs/objects/spin-lock) | hash | `RLock` (spin lock) | experimental |
+| [`NonReentrantLock`](/docs/objects/non-reentrant-lock) | hash and pub/sub | `RedissonNonReentrantLock` | experimental |
+| [`RwLock`](/docs/objects/rw-lock) | hash, set, strings and pub/sub | `RReadWriteLock` | stable |
+| [`FairLock`](/docs/objects/fair-lock) | hash, list, sorted set and pub/sub | `RFairLock` | stable |
+| [`FencedLock`](/docs/objects/fenced-lock) | hash, string and pub/sub | `RFencedLock` | stable |
+| [`MultiLock`](/docs/objects/multi-lock) | the locks it holds | `RedissonMultiLock` | stable |
+| [`Semaphore`](/docs/objects/semaphore) | string and pub/sub | `RSemaphore` | stable |
+| [`PermitExpirableSemaphore`](/docs/objects/permit-expirable-semaphore) | string, sorted set and pub/sub | `RPermitExpirableSemaphore` | stable |
+| [`CountDownLatch`](/docs/objects/count-down-latch) | string and pub/sub | `RCountDownLatch` | stable |
+| [`RateLimiter`](/docs/objects/rate-limiter) | hash, string and sorted set | `RRateLimiter` | stable |
+| [`Gcra`](/docs/objects/gcra) | hash and string | `RGcra` | experimental |
 
 - `client.keys()` finds, counts, expires and deletes keys by name on every master, like Redisson's `RKeys`.
 - `client.batch()` sends commands of many objects in one round trip.
